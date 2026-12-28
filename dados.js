@@ -65,10 +65,10 @@ const Dados = (() => {
     return !!s && (s.v === 1 || s.v === 2) && cent(s.salario) && ehDia(s.dia) && Array.isArray(s.tx) && Array.isArray(s.fixos)
       && talvez(s.nome, x => texto(x, 60)) && talvez(s.foto, x => x === '' || (texto(x, 120000) && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x))) && talvez(s.ultimoCiclo, x => /^\d{4}-(0[1-9]|1[0-2])$/.test(x)) && talvez(s.criado, ehData) && mapa(s.autos, () => true)
       && lista(s.tx, t => cent(t.valor) && ehData(t.data) && (t.tipo === 'gasto' || t.tipo === 'ganho') && ehId(t.cat) && talvez(t.desc, x => texto(x, 200)) && talvez(t.venc, ehData) && talvez(t.fixo, ehId) && talvez(t.fatura, x => /^\d{4}-\d{2}$/.test(x)) && talvez(t.cartao, ehId) && talvez(t.meta, ehId) && talvez(t.evento, ehId))
-      && lista(s.fixos, f => cent(f.valor) && ehDia(f.dia) && ehData(f.desde) && talvez(f.ate, ehData) && texto(f.nome, 80) && ehId(f.cat) && talvez(f.tipo, x => x === 'gasto' || x === 'ganho'))
-      && lista(s.cartoes, c => texto(c.nome, 60) && cent(c.limite) && ehDia(c.fecha) && ehDia(c.vence))
-      && lista(s.compras, c => ehId(c.cartao) && cent(c.total) && Number.isInteger(c.vezes) && c.vezes >= 1 && c.vezes <= 99 && ehData(c.data) && ehId(c.cat) && talvez(c.desc, x => texto(x, 200)))
-      && lista(s.metas, m => texto(m.nome, 60) && cent(m.alvo)) && mapa(s.limites, cent) && mapa(s.avisos, x => typeof x === 'boolean')
+      && lista(s.fixos, f => cent(f.valor) && ehDia(f.dia) && ehData(f.desde) && talvez(f.ate, ehData) && talvez(f.cartao, ehId) && texto(f.nome, 80) && ehId(f.cat) && talvez(f.tipo, x => x === 'gasto' || x === 'ganho'))
+      && lista(s.cartoes, c => texto(c.nome, 60) && cent(c.limite) && ehDia(c.fecha) && ehDia(c.vence) && talvez(c.caixinha, ehId) && talvez(c.fora, cent))
+      && lista(s.compras, c => ehId(c.cartao) && cent(c.total) && Number.isInteger(c.vezes) && c.vezes >= 1 && c.vezes <= 99 && ehData(c.data) && ehId(c.cat) && talvez(c.fixo, ehId) && talvez(c.venc, ehData) && talvez(c.desc, x => texto(x, 200)))
+      && lista(s.metas, m => texto(m.nome, 60) && cent(m.alvo) && talvez(m.inicial, cent)) && mapa(s.limites, cent) && mapa(s.avisos, x => typeof x === 'boolean')
       && lista(s.eventos, e => texto(e.nome, 60) && cent(e.valor) && ehData(e.data) && ehId(e.cat) && (e.tipo === 'gasto' || e.tipo === 'ganho'));
   }
   function atualizar(s) {
@@ -100,7 +100,14 @@ const Dados = (() => {
   // Uma conta vence uma vez por mes: a chave e o mes, assim trocar o dia nunca cobra de novo.
   const chaveMes = (f, venc) => f.id + ':' + venc.slice(0, 7);
   const pular = (s, f, venc) => { s.autos[chaveMes(f, venc)] = 'pulou'; };
-  const paga = (s, f, venc) => s.tx.find(t => t.fixo === f.id && t.venc && t.venc.slice(0, 7) === venc.slice(0, 7));
+  const paga = (s, f, venc) => { const e = t => t.fixo === f.id && t.venc && t.venc.slice(0, 7) === venc.slice(0, 7); return s.tx.find(e) || s.compras.find(e); };
+  // Assinatura no cartao: em vez de sair do saldo, vira compra na fatura.
+  const noCartao = (s, f) => f.cartao && s.cartoes.some(c => c.id === f.cartao);
+  function cobrar(s, f, venc) {
+    const c = { id: D_ID(f, venc), criado: Date.now(), cartao: f.cartao, desc: f.nome, cat: f.cat, data: venc, total: f.valor, vezes: 1, fixo: f.id, venc };
+    if (!s.compras.some(x => x.id === c.id)) s.compras.push(c);
+  }
+  const D_ID = (f, venc) => 'auto:' + chaveMes(f, venc);
   const pagar = (s, f, venc, dt) => lancar(s, { tipo: f.tipo === 'ganho' ? 'ganho' : 'gasto', valor: f.valor, desc: f.nome, cat: f.cat, data: dt, fixo: f.id, venc });
 
   // Coloca o salario de cada ciclo novo e desconta as contas automaticas que venceram.
@@ -112,11 +119,11 @@ const Dados = (() => {
       if (s.salario > 0) { porSalario(s, c, s.salario); feito.salarios++; }
       s.ultimoCiclo = c.id;
     }
-    for (const f of s.fixos) if (f.auto) for (const v of vencimentos(f, f.autoDesde > f.desde ? f.autoDesde : f.desde, dt)) {
+    for (const f of s.fixos) if (f.auto || noCartao(s, f)) for (const v of vencimentos(f, f.autoDesde > f.desde ? f.autoDesde : f.desde, dt)) {
       const k = chaveMes(f, v);
       if (s.autos[k]) continue;
       s.autos[k] = 1;
-      if (!paga(s, f, v)) { pagar(s, f, v, v).id = 'auto:' + k; feito.contas.push(f); }
+      if (!paga(s, f, v)) { if (noCartao(s, f)) cobrar(s, f, v); else pagar(s, f, v, v).id = 'auto:' + k; feito.contas.push(f); }
     }
     return feito;
   }
@@ -173,17 +180,23 @@ const Dados = (() => {
     const m = new Map();
     for (const k of s.compras) if (k.cartao === c.id) for (let i = 0; i < k.vezes; i++) {
       const f = faturaDaCompra(c, k.data, i);
-      if (!m.has(f.id)) m.set(f.id, { ...f, cartao: c, itens: [], total: 0, pago: 0 });
+      if (!m.has(f.id)) m.set(f.id, { ...f, cartao: c, itens: [], pagos: [], total: 0, pago: 0 });
       const x = m.get(f.id); x.itens.push({ compra: k, n: i + 1, valor: parcela(k, i) }); x.total += parcela(k, i);
     }
-    for (const t of s.tx) if (t.cartao === c.id && t.fatura && m.has(t.fatura)) m.get(t.fatura).pago += t.valor;
+    for (const t of s.tx) if (t.cartao === c.id && t.fatura && m.has(t.fatura)) { m.get(t.fatura).pago += t.valor; m.get(t.fatura).pagos.push(t); }
     return [...m.values()].map(f => ({ ...f, falta: Math.max(0, f.total - f.pago) })).sort((a, b) => a.id.localeCompare(b.id));
   }
   const usado = (s, c) => faturas(s, c).reduce((n, f) => n + f.falta, 0);
   const pagarFatura = (s, f, dt = hoje(), valor = f.falta) => lancar(s, { tipo: 'gasto', valor, desc: 'Fatura ' + f.cartao.nome, cat: 'fatura', data: dt, cartao: f.cartao.id, fatura: f.id });
 
   /* ---------- metas ---------- */
-  const guardado = (s, m) => s.tx.reduce((n, t) => n + (t.meta === m.id ? (t.tipo === 'gasto' ? t.valor : -t.valor) : 0), 0);
+  const guardado = (s, m) => s.tx.reduce((n, t) => n + (t.meta === m.id ? (t.tipo === 'gasto' ? t.valor : -t.valor) : 0), m.inicial || 0);
+  // Limite garantido: o dinheiro guardado na caixinha vira limite. c.fora e o rendimento, que o banco nao conta.
+  const caixinha = (s, c) => s.metas.find(m => m.id === c.caixinha);
+  const garantido = (s, c) => { const m = caixinha(s, c); return m ? Math.max(0, guardado(s, m) - (c.fora || 0)) : 0; };
+  const limite = (s, c) => caixinha(s, c) ? garantido(s, c) : c.limite;
+  // Quanto da caixinha pode sair: o que garante compras em aberto fica preso.
+  function livreNaMeta(s, m) { const c = s.cartoes.find(c => c.caixinha === m.id), g = guardado(s, m); return c ? Math.max(0, Math.min(g, g - usado(s, c))) : g; }
   const moverMeta = (s, m, valor, dt = hoje()) => lancar(s, { tipo: valor > 0 ? 'gasto' : 'ganho', valor: Math.abs(valor), desc: m.nome, cat: 'meta', data: dt, meta: m.id });
 
   /* ---------- consumo: o que foi gasto de verdade, por categoria ---------- */
@@ -210,7 +223,7 @@ const Dados = (() => {
     receber.push(...eventos('ganho')); receber.sort((a, b) => a.venc.localeCompare(b.venc));
     const contas = [
       ...eventos('gasto'),
-      ...s.fixos.filter(f => f.tipo !== 'ganho').flatMap(f => vencimentos(f, f.desde, ult).filter(v => s.autos[chaveMes(f, v)] !== 'pulou')
+      ...s.fixos.filter(f => f.tipo !== 'ganho' && !noCartao(s, f)).flatMap(f => vencimentos(f, f.desde, ult).filter(v => s.autos[chaveMes(f, v)] !== 'pulou')
         .map(venc => { const t = paga(s, f, venc); return { f, venc, valor: t ? t.valor : f.valor, paga: !!t }; })
         .filter(x => x.venc >= c.ini || (!x.paga && !s.autos[chaveMes(f, x.venc)]))), // de meses passados, so as atrasadas
       ...s.cartoes.flatMap(k => faturas(s, k).filter(f => f.venc <= ult && (f.falta || f.venc >= c.ini)).map(f => ({ fatura: f, venc: f.venc, valor: f.falta || f.total, paga: !f.falta }))),
@@ -232,7 +245,7 @@ const Dados = (() => {
     for (const f of s.fixos) for (const v of vencimentos(f, f.desde > dt ? f.desde : mais(dt, -2), fim)) {
       if (paga(s, f, v) || s.autos[chaveMes(f, v)]) continue;
       if (f.tipo === 'ganho') { if (p.entradas && !f.auto) poe('fixo:' + f.id, v, f.nome, `Era para cair hoje: ${dinheiro(f.valor)}. Já recebeu?`); continue; }
-      if (!p.contas) continue;
+      if (!p.contas || noCartao(s, f)) continue;
       poe('antes:' + f.id, mais(v, -1), `${f.nome} vence amanhã`, f.auto ? `${dinheiro(f.valor)} saem do saldo sozinhos.` : `${dinheiro(f.valor)}. Lembre de pagar.`);
       if (!f.auto) { poe('hoje:' + f.id, v, `${f.nome} vence hoje`, `${dinheiro(f.valor)}. Pagou? Marque no app.`); poe('passou:' + f.id, mais(v, 2), `${f.nome} está em aberto`, 'Venceu há 2 dias. Se já pagou, marque no app.'); }
     }
@@ -272,6 +285,6 @@ const Dados = (() => {
     return dif;
   }
 
-  return { agenda, quebrado, pular, atualizar, faturaDaCompra, faturas, usado, pagarFatura, parcela, guardado, moverMeta, consumo, juntar, vencimentos, iso, data, hoje, id, dias, cicloDe, cicloMais, novo, carregar, salvar, apagar, valido, lancar, pagar, processar, mudarSalario, mudarDia, mudarFixo, resumo, acertar, doCiclo, soma };
+  return { caixinha, garantido, limite, livreNaMeta, noCartao, agenda, quebrado, pular, atualizar, faturaDaCompra, faturas, usado, pagarFatura, parcela, guardado, moverMeta, consumo, juntar, vencimentos, iso, data, hoje, id, dias, cicloDe, cicloMais, novo, carregar, salvar, apagar, valido, lancar, pagar, processar, mudarSalario, mudarDia, mudarFixo, resumo, acertar, doCiclo, soma };
 })();
 if (typeof module !== 'undefined') module.exports = Dados;

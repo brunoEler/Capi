@@ -95,6 +95,15 @@ const T = {
     D.pagar(s, s.fixos[0], '2026-12-28', '2026-12-20'); a(!D.agenda(s, '2026-12-20', String, 20).some(x => /Luz/.test(x.titulo)));
     s.avisos = { contas: false, entradas: false, diario: true }; const d = D.agenda(s, '2026-12-20', String); a.equal(d.length, 30); a.equal(new Set(d.map(x => x.chave)).size, 30);
   },
+  'assinatura no cartao e limite garantido'() {
+    const s = base('2026-12-08', { cartoes: [{ id: 'c', nome: 'Nu', limite: 0, fecha: 2, vence: 10, caixinha: 'm', fora: 13 }], metas: [{ id: 'm', nome: 'Caixinha', alvo: 0, inicial: 28476 }], fixos: [fixo({ id: 'cl', nome: 'Claude', valor: 12000, cartao: 'c' })] }), c0 = s.cartoes[0], m = s.metas[0];
+    a.equal(D.limite(s, c0), 28463); D.processar(s, '2026-12-11'); D.processar(s, '2026-12-11');
+    a.deepEqual([D.resumo(s, '2026-12-11').saldo, s.compras.length, D.usado(s, c0), D.resumo(s, '2026-12-11').contas.length], [300000, 1, 12000, 0]); a(D.valido(s));
+    a.equal(D.livreNaMeta(s, m), 16476); D.moverMeta(s, m, 5000, '2026-12-11'); a.equal(D.limite(s, c0), 33463);
+    D.processar(s, '2027-01-06'); a.equal(D.resumo(s, '2027-01-06').pendente, 12000);
+    a(!D.agenda(s, '2027-01-06', String, 20).some(x => /Claude vence/.test(x.titulo)));
+    const x = c(s), y = c(s); D.processar(x, '2027-01-12'); D.processar(y, '2027-01-12'); a.equal(D.juntar(s, x, y).compras.length, 2);
+  },
   'copias invalidas'() {
     a(D.valido({ ...D.novo(), v: 1 })); a(!D.valido({ ...D.novo(), dia: 5.5 })); a(!D.valido({ ...D.novo(), autos: null }));
     a(!D.valido({ ...D.novo(), tx: [{ id: '"><img>', tipo: 'gasto', valor: 1, data: '2026-01-01', cat: 'x' }] }));

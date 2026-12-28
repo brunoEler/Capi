@@ -109,6 +109,19 @@ button.linha:active{transform:none;opacity:.55}
 .feito{color:var(--fraca)}.feito .txt b{font-weight:400}
 .vazio{padding:18px 0 26px;color:var(--fraca)}
 
+/* cartao */
+.plastico{border-radius:16px;background:linear-gradient(140deg,#28606f,#17404d 55%,#10303b);color:#fff;margin:4px 0 10px;overflow:hidden}
+.plastico button{display:block;width:100%;text-align:left;padding:15px 16px 16px}.plastico small{display:block;font-size:14px;color:#c4dbe1}
+.plastico .topo{display:flex;align-items:center;gap:10px;margin-bottom:16px}.plastico .topo b{font-weight:600;font-size:17px}.plastico .topo em{font-style:normal;font-size:13px;padding:3px 9px;border-radius:8px;background:#ffffff24}.plastico .topo .ico{margin-left:auto;width:18px}
+.plastico strong{display:block;font-size:32px;line-height:1.2;font-weight:600;letter-spacing:-.035em}
+.plastico .medidor{background:#ffffff30;margin:14px 0 12px}.plastico .medidor::before{background:#fff}.plastico.alerta .medidor::before{background:var(--laranja)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duas>span{display:block}.duas b{font-size:17px;font-weight:600}.duas .falta{color:#ffb27a}
+.acoes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding-bottom:8px}.acoes button{min-height:44px;border-radius:12px;background:var(--tom);font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}.acoes .ico{width:17px}
+.dica{margin:0 2px 10px}.acoes+.plastico,.acoes+.dica{margin-top:14px}
+/* agua com horizonte: o ar clareia perto da linha */
+.tanque::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 10%,var(--lago2));opacity:.16}
+.tela{animation:chega .16s ease-out}@keyframes chega{from{opacity:.4}}
+
 /* abas */
 #abas{position:fixed;z-index:20;left:0;right:0;bottom:0;background:var(--folha);border-top:1px solid var(--linha);padding:6px max(6px,calc(50vw - 260px)) calc(6px + var(--pe)*.8);display:grid;grid-template-columns:repeat(5,1fr);align-items:center}
 #abas .marca{display:none}
@@ -193,3 +206,9 @@ option{color:#17211f;background:#fff}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 #l-ok{position:sticky;bottom:calc(10px + var(--pe));z-index:2;box-shadow:0 0 0 10px var(--folha)}#l-ok:disabled{opacity:1;background:var(--off)}
 dialog:has(#parcelas:not(:empty)) .teclas button{height:44px}
+
+/* fatura */
+.colunas.baixas{height:104px;grid-auto-columns:minmax(0,1fr);margin:2px 0 16px}.colunas.baixas i{height:calc(var(--h)*.76)}
+.movs{margin:14px 0 12px}.mov{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:baseline;width:100%;text-align:left;padding:12px 0;min-height:46px;border-top:1px solid var(--linha)}.mov:first-child{border-top:0}.mov time{color:var(--fraca);font-size:14px}.mov span{overflow-wrap:anywhere}.mov small{color:var(--fraca);font-size:14px}.mov b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}.mov.pago :is(span,b){color:var(--entra)}
+.pagar-fim{position:sticky;bottom:0;padding:10px 0;background:var(--folha);z-index:2}
+.junto{white-space:nowrap}
