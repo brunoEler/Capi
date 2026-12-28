@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir sem internet. Mudou algum arquivo? Suba o numero da versao.
-const VERSAO = 'capi-3';
-const ARQUIVOS = ['./', 'app.css', 'app.js', 'dados.js', 'capi.js', 'icones.js', 'manifest.webmanifest',
+const VERSAO = 'capi-5';
+const ARQUIVOS = ['./', 'app.css', 'app.js', 'dados.js', 'capi.js', 'icones.js', 'config.js', 'sync.js', 'manifest.webmanifest',
   'fontes/instrument-sans.woff2', 'icones/icone-192.png', 'icones/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));

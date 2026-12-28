@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Capi</title>
-<meta name="claude:search" content="Aplicativo de finanças pessoais em português para celular. A pessoa define o salário, cadastra contas fixas, lança ganhos e gastos e vê o saldo como um nível de água que baixa, com uma capivara de perfil nadando nele, em visual sóbrio. Tem início, histórico por mês e conta. Também: controle de gastos, carteira, orçamento mensal.">
+<meta name="claude:search" content="Aplicativo de finanças pessoais em português para celular. A pessoa define o salário, cadastra contas fixas, lança ganhos e gastos e vê o saldo como um nível de água que baixa, com uma capivara de perfil nadando nele, em visual sóbrio. Tem cartões com parcelas, limites por categoria, metas e histórico por mês. Também: controle de gastos, carteira, orçamento mensal.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Veja quanto ainda tem até o próximo pagamento.">
-<meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101514" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f1f2f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1413" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Capi">
@@ -47,12 +48,16 @@
 <div id="abertura" aria-hidden="true"><div class="ab-capi"></div><div class="ab-agua"></div><div class="ab-marca"></div></div>
 <main id="app"></main>
 <nav id="abas" hidden aria-label="Principal"></nav>
-<dialog id="folha"><div class="folha-dentro"></div></dialog>
+<dialog id="folha" aria-labelledby="folha-t"><div class="folha-dentro"></div></dialog>
+<div id="alerta" role="alert" hidden>Não consegui salvar neste aparelho. Libere espaço ou saia do modo privado, e guarde uma cópia em Conta.</div>
+<input type="file" id="arquivo" accept=".json,application/json" hidden>
 <div id="aviso" role="status" aria-live="polite"></div>
 <noscript>A Capi precisa de JavaScript ligado para funcionar.</noscript>
 <script src="icones.js"></script>
 <script src="capi.js"></script>
 <script src="dados.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
