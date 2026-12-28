@@ -8,7 +8,7 @@ App de finanças pessoais que funciona como site instalável (PWA). Só arquivos
 | `app.js`, `app.css` | Telas |
 | `capi.js` | A capivara |
 | `sync.js`, `config.js` | Login e sincronização com o Supabase (desligado enquanto `config.js` estiver vazio) |
-| `banco.sql` | Tabela e regras de acesso do banco |
+| `banco/` | Tabelas, regras de acesso e a função que envia os avisos |
 | `sw.js` | Faz abrir sem internet. **Mudou algum arquivo? Suba o número em `VERSAO`** |
 
 ## Testes

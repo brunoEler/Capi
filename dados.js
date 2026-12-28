@@ -30,7 +30,7 @@ const Dados = (() => {
 
   const novo = () => ({
     v: 2, nome: '', salario: 0, dia: 5, sobra: true, oculto: false,
-    fixos: [], tx: [], autos: {}, cartoes: [], compras: [], limites: {}, metas: [], eventos: [], ultimoCiclo: null, criado: hoje(),
+    fixos: [], tx: [], autos: {}, cartoes: [], compras: [], limites: {}, metas: [], eventos: [], avisos: { contas: true, entradas: true, diario: false }, ultimoCiclo: null, criado: hoje(),
   });
 
   // Dado ilegivel nunca e sobrescrito em silencio: fica guardado e a tela avisa.
@@ -68,12 +68,13 @@ const Dados = (() => {
       && lista(s.fixos, f => cent(f.valor) && ehDia(f.dia) && ehData(f.desde) && talvez(f.ate, ehData) && texto(f.nome, 80) && ehId(f.cat) && talvez(f.tipo, x => x === 'gasto' || x === 'ganho'))
       && lista(s.cartoes, c => texto(c.nome, 60) && cent(c.limite) && ehDia(c.fecha) && ehDia(c.vence))
       && lista(s.compras, c => ehId(c.cartao) && cent(c.total) && Number.isInteger(c.vezes) && c.vezes >= 1 && c.vezes <= 99 && ehData(c.data) && ehId(c.cat) && talvez(c.desc, x => texto(x, 200)))
-      && lista(s.metas, m => texto(m.nome, 60) && cent(m.alvo)) && mapa(s.limites, cent)
+      && lista(s.metas, m => texto(m.nome, 60) && cent(m.alvo)) && mapa(s.limites, cent) && mapa(s.avisos, x => typeof x === 'boolean')
       && lista(s.eventos, e => texto(e.nome, 60) && cent(e.valor) && ehData(e.data) && ehId(e.cat) && (e.tipo === 'gasto' || e.tipo === 'ganho'));
   }
   function atualizar(s) {
     const r = { ...novo() };
     for (const k of Object.keys(r)) if (s[k] !== undefined && s[k] !== null) r[k] = s[k];
+    r.avisos = { ...novo().avisos, ...r.avisos };
     r.autos = Object.fromEntries(Object.entries(r.autos).map(([k, v]) => [k.replace(/(:\d{4}-\d{2})-\d{2}$/, '$1'), v]));
     r.v = 2;
     return r;
@@ -179,7 +180,7 @@ const Dados = (() => {
     return [...m.values()].map(f => ({ ...f, falta: Math.max(0, f.total - f.pago) })).sort((a, b) => a.id.localeCompare(b.id));
   }
   const usado = (s, c) => faturas(s, c).reduce((n, f) => n + f.falta, 0);
-  const pagarFatura = (s, f, dt = hoje()) => lancar(s, { tipo: 'gasto', valor: f.falta, desc: 'Fatura ' + f.cartao.nome, cat: 'fatura', data: dt, cartao: f.cartao.id, fatura: f.id });
+  const pagarFatura = (s, f, dt = hoje(), valor = f.falta) => lancar(s, { tipo: 'gasto', valor, desc: 'Fatura ' + f.cartao.nome, cat: 'fatura', data: dt, cartao: f.cartao.id, fatura: f.id });
 
   /* ---------- metas ---------- */
   const guardado = (s, m) => s.tx.reduce((n, t) => n + (t.meta === m.id ? (t.tipo === 'gasto' ? t.valor : -t.valor) : 0), 0);
@@ -219,6 +220,31 @@ const Dados = (() => {
     return { c, veio, entrou, saiu, saldo, base, nivel, contas, receber, pendente, livre, faltam, porDia: Math.max(0, Math.floor(livre / faltam)) };
   }
 
+  /* ---------- agenda de avisos ---------- */
+  // Simula os proximos dias numa copia e lista o que vale avisar. "dinheiro" formata (ou esconde) os valores.
+  function agenda(s, dt, dinheiro, ate = 45) {
+    const c = JSON.parse(JSON.stringify(s)), l = [], p = c.avisos, mais = (d, n) => { const x = data(d); x.setDate(x.getDate() + n); return iso(x); };
+    const poe = (chave, dia, titulo, corpo, h = 9) => { if (dia >= dt) l.push({ chave: chave + ':' + dia, dia, hora: h, titulo, corpo }); };
+    const fim = mais(dt, ate), nasceu = new Set(c.tx.map(t => t.id));
+    // Simula so o salario e as contas automaticas; o que e manual segue em aberto.
+    for (let d = dt; d <= fim; d = mais(d, 1)) processar(c, d);
+    if (p.entradas) for (const t of c.tx) if (!nasceu.has(t.id) && t.tipo === 'ganho') poe('entrou:' + t.id, t.data, t.base ? 'Salário na conta' : t.desc, `${dinheiro(t.valor)} já somados no seu saldo.`);
+    for (const f of s.fixos) for (const v of vencimentos(f, f.desde > dt ? f.desde : mais(dt, -2), fim)) {
+      if (paga(s, f, v) || s.autos[chaveMes(f, v)]) continue;
+      if (f.tipo === 'ganho') { if (p.entradas && !f.auto) poe('fixo:' + f.id, v, f.nome, `Era para cair hoje: ${dinheiro(f.valor)}. Já recebeu?`); continue; }
+      if (!p.contas) continue;
+      poe('antes:' + f.id, mais(v, -1), `${f.nome} vence amanhã`, f.auto ? `${dinheiro(f.valor)} saem do saldo sozinhos.` : `${dinheiro(f.valor)}. Lembre de pagar.`);
+      if (!f.auto) { poe('hoje:' + f.id, v, `${f.nome} vence hoje`, `${dinheiro(f.valor)}. Pagou? Marque no app.`); poe('passou:' + f.id, mais(v, 2), `${f.nome} está em aberto`, 'Venceu há 2 dias. Se já pagou, marque no app.'); }
+    }
+    if (p.contas) for (const k of s.cartoes) for (const f of faturas(s, k)) if (f.falta && f.venc <= fim) {
+      const id = k.id + ':' + f.id; poe('fechou:' + id, f.fecha, `Fatura ${k.nome} fechou`, `${dinheiro(f.falta)}, vence dia ${data(f.venc).getDate()}.`);
+      poe('fatura:' + id, mais(f.venc, -1), `Fatura ${k.nome} vence amanhã`, `${dinheiro(f.falta)}. Lembre de pagar.`); poe('faturahoje:' + id, f.venc, `Fatura ${k.nome} vence hoje`, `${dinheiro(f.falta)}. Pagou? Marque no app.`);
+    }
+    for (const e of s.eventos) if (e.data <= fim && !s.tx.some(t => t.evento === e.id) && (e.tipo === 'ganho' ? p.entradas : p.contas)) poe('evento:' + e.id, e.data, `${e.nome} é hoje`, `Previsto: ${dinheiro(e.valor)}. Confirme no app quando acontecer.`);
+    if (p.diario) for (let d = dt, n = 0; n < 30; d = mais(d, 1), n++) poe('diario', d, 'Gastou algo hoje?', 'Anote em segundos, antes de esquecer.', 20);
+    return l.sort((a, b) => a.dia.localeCompare(b.dia) || a.hora - b.hora).slice(0, 150);
+  }
+
   /* ---------- juntar aparelhos ---------- */
   // Compara cada lado com a ultima versao em comum (base). So um lado mexeu: vale ele. Os dois: vale o daqui.
   function juntar(base, aqui, la) {
@@ -246,6 +272,6 @@ const Dados = (() => {
     return dif;
   }
 
-  return { quebrado, pular, atualizar, faturaDaCompra, faturas, usado, pagarFatura, parcela, guardado, moverMeta, consumo, juntar, vencimentos, iso, data, hoje, id, dias, cicloDe, cicloMais, novo, carregar, salvar, apagar, valido, lancar, pagar, processar, mudarSalario, mudarDia, mudarFixo, resumo, acertar, doCiclo, soma };
+  return { agenda, quebrado, pular, atualizar, faturaDaCompra, faturas, usado, pagarFatura, parcela, guardado, moverMeta, consumo, juntar, vencimentos, iso, data, hoje, id, dias, cicloDe, cicloMais, novo, carregar, salvar, apagar, valido, lancar, pagar, processar, mudarSalario, mudarDia, mudarFixo, resumo, acertar, doCiclo, soma };
 })();
 if (typeof module !== 'undefined') module.exports = Dados;

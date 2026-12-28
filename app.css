@@ -3,14 +3,14 @@
   --topo:env(safe-area-inset-top,0px);--pe:env(safe-area-inset-bottom,0px);--sai:cubic-bezier(.23,1,.32,1);--anda:cubic-bezier(.77,0,.175,1)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--botao:#35788c;--papel:#0f1413;--folha:#1a2120;--tom:#263130;--linha:#29332f;--tinta:#edf1ef;--fraca:#9dabA7;--lago:#2c6678;--lago2:#4f8c9d;--elo:#8fc3d1;--entra:#86c79d;--perigo:#f09a8a;--pelo:#a67d5f;--pelo2:#83604a;--tr:#75837f;--zero:#5d6a67;--off:#3a4745}}
 :root[data-theme=dark]{color-scheme:dark;--botao:#35788c;--papel:#0f1413;--folha:#1a2120;--tom:#263130;--linha:#29332f;--tinta:#edf1ef;--fraca:#9dabA7;--lago:#2c6678;--lago2:#4f8c9d;--elo:#8fc3d1;--entra:#86c79d;--perigo:#f09a8a;--pelo:#a67d5f;--pelo2:#83604a;--tr:#75837f;--zero:#5d6a67;--off:#3a4745}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0;touch-action:pan-x pan-y;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;background:var(--papel)}
 body{margin:0;background:var(--papel);color:var(--tinta);font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input{-webkit-user-select:text;user-select:text}
 h1,h2,p,ul{margin:0;padding:0;list-style:none}
 h1{font-size:32px;line-height:1.1;font-weight:600;letter-spacing:-.025em;text-wrap:balance}h2{font-size:17px;font-weight:600;letter-spacing:-.01em}
 button,input,select{font:inherit;color:inherit}
-button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;transition:transform .16s var(--sai)}
+button{background:none;border:0;padding:0;cursor:pointer;transition:transform .16s var(--sai)}
 button:active{transform:scale(.97)}
 :focus-visible{outline:2px solid var(--elo);outline-offset:2px}
 .ico{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
@@ -96,6 +96,7 @@ button.linha:active{transform:none;opacity:.55}
 .pagar{min-height:44px;padding:0 16px;border-radius:12px;background:var(--tom);font-weight:500}
 .abre{display:flex;align-items:center;gap:14px;flex:1;text-align:left;min-height:44px}.atras{color:var(--perigo)!important}.grandao{font-size:36px;font-weight:600;letter-spacing:-.04em;line-height:1.15}
 .medidor{display:block;height:6px;background:var(--tom);margin:8px 0 6px;border-radius:3px;overflow:hidden}.medidor::before{content:"";display:block;height:100%;width:var(--w);background:var(--lago2);border-radius:3px}.medidor.passou::before{background:var(--perigo)}
+.cartao{display:block;width:100%;text-align:left;padding:4px 0 8px}.cartao+.cartao{box-shadow:inset 0 1px var(--linha);padding-top:14px}.cartao>span{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--fraca);font-size:15px}.cartao>b{display:block;font-size:26px;font-weight:600;letter-spacing:-.035em;line-height:1.25;margin-top:2px}.cartao small{display:block;color:var(--fraca);font-size:15px}.cartao small b{color:var(--entra);font-weight:600}.cartao .ico{width:18px}
 .plano{display:block;width:100%;text-align:left;padding:13px 0}.plano>span{display:flex;justify-content:space-between;gap:12px}.plano b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plano b+b{flex:none;font-weight:600}.plano small{display:block;color:var(--fraca);font-size:14px}
 .feito{color:var(--fraca)}.feito .txt b{font-weight:400}
 .vazio{padding:18px 0 26px;color:var(--fraca)}
@@ -182,3 +183,5 @@ option{color:#17211f;background:#fff}
   dialog{margin:auto;border-radius:20px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#abertura{animation:ab-sai .01ms .5s forwards!important}}
+#l-ok{position:sticky;bottom:calc(10px + var(--pe));z-index:2;box-shadow:0 0 0 10px var(--folha)}#l-ok:disabled{opacity:1;background:var(--off)}
+dialog:has(#parcelas:not(:empty)) .teclas button{height:44px}

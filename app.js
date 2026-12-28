@@ -102,6 +102,12 @@
     mostrado = 0;
     atualizarInicio(r, true);
   }
+  // Fatura que interessa agora e quanto do limite ainda esta livre.
+  function resumoCartao(c) {
+    const f = faturaAtual(c), u = D.usado(S, c), livre = c.limite - u, hj = D.hoje(), venceu = f.falta && f.venc < hj, fechou = f.falta && hj >= f.fecha;
+    return `<button class="cartao" data-a="cartao" data-id="${esc(c.id)}"><span>${esc(c.nome)}, ${venceu ? 'fatura atrasada' : fechou ? 'fatura fechada' : 'fatura atual'}${seta()}</span><b class="${venceu ? 'atras' : ''}">${val(f.falta || 0)}</b>
+      <small class="${venceu ? 'atras' : ''}">${f.falta ? situacao(f) : 'Nada a pagar'}</small>${c.limite ? medidor(u / c.limite, u > c.limite) + `<small>Limite disponível <b class="${livre < 0 ? 'atras' : ''}">${livre < 0 ? '−' : ''}${val(Math.abs(livre))}</b></small>` : ''}</button>`;
+  }
   function linhaConta(x) {
     if (x.e) { const e = x.e, g = e.tipo === 'ganho', passou = x.venc < D.hoje(); return `<li class="linha"><button class="abre" data-a="evento" data-id="${esc(e.id)}"><span class="selo">${ico(cat(e.cat).i)}</span><span class="txt"><b>${esc(e.nome)}</b><small>${val(e.valor)}, ${passou ? 'era para ' : ''}${diaNome(x.venc)}</small></span></button><button class="pagar" data-a="aconteceu" data-id="${esc(e.id)}">${g ? 'Recebi' : 'Paguei'}</button></li>`; }
     const nome = x.f ? x.f.nome : 'Fatura ' + x.fatura.cartao.nome, atras = !x.paga && x.venc < D.hoje();
@@ -129,6 +135,8 @@
     $('#baixo').innerHTML = `
       <button class="bloco par" data-a="aba" data-aba="historico"><span><small>Entrou</small><b class="mais">${val(r.entrou)}</b></span><span><small>Saiu</small><b>${val(r.saiu)}</b></span></button>
       ${chega.length ? `<div class="bloco"><header><h2>Para receber</h2></header><ul class="linhas">${chega.map(linhaConta).join('')}</ul></div>` : ''}
+      ${S.cartoes.length ? `<div class="bloco"><header><h2>${S.cartoes.length > 1 ? 'Cartões de crédito' : 'Cartão de crédito'}</h2><button class="liga" data-a="novo" data-tipo="cartao">Lançar compra</button></header>${S.cartoes.map(resumoCartao).join('')}</div>` : ''}
+      ${S.metas.length ? `<div class="bloco"><header><h2>Guardado em metas</h2></header>${(() => { const g = S.metas.reduce((n, m) => n + D.guardado(S, m), 0), al = S.metas.reduce((n, m) => n + m.alvo, 0); return `<button class="cartao" data-a="aba" data-aba="planejar"><span>${plural(S.metas.length, 'meta', 'metas')}${seta()}</span><b>${val(g)}</b>${medidor(g / al)}<small>de ${val(al)}</small></button>`; })()}</div>` : ''}
       <div class="bloco"><header><h2>Contas do mês</h2>${fixas('gasto').length ? '<button class="liga" data-a="fixos">Ver todas</button>' : ''}</header>
         <ul class="linhas">${[...abertas, ...pagas].map(linhaConta).join('') || `<li><button class="linha" data-a="fixo"><span class="selo">${ico('plus')}</span><span class="txt"><b>Adicionar conta fixa</b><small>Aluguel, internet, assinaturas</small></span></button></li>`}</ul></div>
       <div class="bloco"><header><h2>Últimos lançamentos</h2>${tudo().length > 5 ? '<button class="liga" data-a="aba" data-aba="historico">Ver tudo</button>' : ''}</header>
@@ -215,6 +223,7 @@
         ${chave('sobra', 'repeat', 'Somar a sobra', 'O que sobrar entra no mês seguinte', S.sobra)}</ul></div>
       <div class="bloco"><header><h2>Aplicativo</h2></header><ul class="linhas">
         ${ajuste('nome', 'user', 'Seu nome', esc(S.nome || 'Não definido'))}
+        ${window.capiSync?.ligado ? ajuste('avisos', 'bell', 'Avisos no celular', window.capiSync.textoAvisos()) : ''}
         ${ajuste('tema', 'contrast', 'Aparência', TEMAS[tema()])}
         ${chave('olho', 'eye-off', 'Esconder valores', 'Para abrir perto dos outros', S.oculto)}
         ${instalado() ? '' : ajuste('instalar', 'smartphone', 'Instalar no celular', 'Abrir em tela cheia, como app')}</ul></div>
@@ -224,7 +233,7 @@
         ${ajuste('importar', 'upload', 'Trazer uma cópia', 'Substitui o que está aqui')}
         ${ajuste('planilha', 'sheet', 'Exportar planilha', 'Lançamentos em CSV, abre no Excel')}
         ${ajuste('apagar', 'trash-2', 'Apagar tudo', 'Remove os dados deste aparelho')}</ul></div>
-      <p class="rodape">${marca}Versão 3.0. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
+      <p class="rodape">${marca}Versão 3.1. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
   }
 
   /* ---------- pintura ---------- */
@@ -272,6 +281,7 @@
 
   /* ---------- lancamento ---------- */
   let lanc = null;
+  const IOF = .035; // compra internacional no cartao, aliquota de 2026
   const NOMES = { gasto: 'Gasto', ganho: 'Ganho', cartao: 'Cartão' };
   function abrirLanc(o) {
     if (o.tipo === 'cartao' && !S.cartoes.length) return formCartao(null, () => abrirLanc(o));
@@ -296,7 +306,7 @@
     if (cats && $('#cats')) $('#cats').innerHTML = CATS[lanc.tipo].map(([k, n, i]) => `<button class="ficha" data-a="lcat" data-k="${k}">${ico(i)}${n}</button>`).join('');
     $$('[data-a=lcat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === lanc.cat));
     if (cats) $('#parcelas').innerHTML = c ? `<div class="campos"><label class="campo"><span>Cartão</span><select id="l-cartao">${S.cartoes.map(k => `<option value="${esc(k.id)}" ${k.id === lanc.cartao ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select></label>
-      <label class="campo"><span>Parcelas</span><select id="l-vezes">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${i + 1 === lanc.vezes ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista'}</option>`).join('')}</select></label></div><p class="nota" id="l-quando"></p>` : '';
+      <label class="campo"><span>Parcelas</span><select id="l-vezes">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${i + 1 === lanc.vezes ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista'}</option>`).join('')}</select></label></div><p class="nota" id="l-quando"></p>${lanc.novo ? ligado('l-iof', 'Compra internacional', 'Lança junto o IOF de 3,5%', lanc.iof) : ''}` : '';
     if (c) { const k = cartaoDe(lanc.cartao), f = D.faturaDaCompra(k, $('#l-data')?.value || lanc.data); $('#l-quando').textContent = `${lanc.vezes > 1 && n ? `${lanc.vezes}x de ${brl(Math.floor(n / lanc.vezes))}, a primeira na` : 'Entra na'} fatura de ${curta(f.venc)}`; }
   }
   function tecla(k) {
@@ -309,18 +319,18 @@
     const dt = $('#l-data').value;
     if (!dt || dt < '2000-01-01') return $('.erro', dentro).textContent = 'Escolha o dia.';
     if (dt > D.hoje()) return $('.erro', dentro).textContent = 'Esse dia ainda não chegou. Para planejar, use Acontecimentos na aba Planejar.';
-    const desc = $('#l-desc').value.trim();
+    const desc = $('#l-desc').value.trim(), iof = l.tipo === 'cartao' && l.novo && on('l-iof') ? Math.round(valor * IOF) : 0;
     const desfaz = mudar(s => {
       if (l.tipo === 'cartao') {
         const n = { cartao: l.cartao, desc, cat: l.cat, data: dt, total: valor, vezes: l.vezes };
-        if (l.novo) s.compras.push({ id: D.id(), criado: Date.now(), ...n }); else Object.assign(s.compras.find(x => x.id === l.id) || {}, n);
+        if (l.novo) { if (iof) s.compras.push({ id: D.id(), criado: Date.now() - 1, ...n, desc: `IOF${desc ? ' ' + desc : ''}`.slice(0, 60), total: iof, vezes: 1 }); s.compras.push({ id: D.id(), criado: Date.now(), ...n }); } else Object.assign(s.compras.find(x => x.id === l.id) || {}, n);
       } else if (l.novo) D.lancar(s, { tipo: l.tipo, valor, desc, cat: l.cat, data: dt });
       else Object.assign(s.tx.find(x => x.id === l.id) || {}, { tipo: l.tipo, valor, desc, cat: l.cat, data: dt });
     });
     fechar(() => {
       if (l.novo && aba === 'conta') { aba = 'inicio'; scrollTo(0, 0); }
       pintar(l.novo ? (l.tipo === 'cartao' ? null : l.tipo) : null);
-      avisar(l.novo ? `${l.tipo === 'cartao' ? 'Compra' : NOMES[l.tipo]} de ${val(valor)}` : 'Alteração salva', desfaz);
+      avisar(l.novo ? `${l.tipo === 'cartao' ? 'Compra' : NOMES[l.tipo]} de ${val(valor)}${iof ? ` + ${val(iof)} de IOF` : ''}` : 'Alteração salva', desfaz);
     });
   }
 
@@ -386,10 +396,18 @@
     const c = cartaoDe(id); if (!c) return;
     const fs = D.faturas(S, c), f = fs.find(x => x.id === fid) || fs.find(x => x.id === faturaAtual(c).id) || fs.at(-1), i = fs.indexOf(f);
     abrir(f ? `<div class="mes"><button data-a="cartao" data-id="${esc(id)}" data-f="${fs[i - 1]?.id}" aria-label="Fatura anterior" ${i > 0 ? '' : 'disabled'}>${ico('chevron-left')}</button><b>Fatura de ${curta(f.venc)}</b><button data-a="cartao" data-id="${esc(id)}" data-f="${fs[i + 1]?.id}" aria-label="Próxima fatura" ${fs[i + 1] ? '' : 'disabled'}>${ico('chevron-right')}</button></div>
-      <p class="grandao">${val(f.total)}</p><p class="nota">${f.falta ? situacao(f) + (f.pago ? `, faltam ${val(f.falta)}` : '') : 'Paga'}</p>
+      <p class="grandao">${val(f.total)}</p><p class="nota">${f.falta ? situacao(f) + (f.pago ? `. Já pagou ${val(f.pago)}, faltam ${val(f.falta)}` : '') : 'Paga'}</p>${c.limite ? `<p class="nota">Limite disponível ${c.limite < D.usado(S, c) ? '−' : ''}${val(Math.abs(c.limite - D.usado(S, c)))}</p>` : ''}
       <ul class="linhas" style="margin:12px 0">${f.itens.sort((a, b) => b.compra.data.localeCompare(a.compra.data)).map(({ compra: k, n, valor }) => `<li><button class="linha" data-a="editar-compra" data-id="${esc(k.id)}"><span class="selo">${ico(cat(k.cat).i)}</span><span class="txt"><b>${esc(k.desc || cat(k.cat).n)}</b><small>${curta(k.data)}${k.vezes > 1 ? `, parcela ${n} de ${k.vezes}` : ''}</small></span><span class="val">${val(valor)}</span></button></li>`).join('')}</ul>
-      <div class="pilha">${f.falta ? `<button class="grande" data-a="pagar-fatura" data-id="${esc(id)}" data-f="${f.id}">Marcar como paga</button>` : ''}<button class="grande neutro" data-a="novo" data-tipo="cartao" data-c="${esc(id)}">Lançar compra</button><button class="grande neutro" data-a="cartao-form" data-id="${esc(id)}">Editar cartão</button></div>`
+      <div class="pilha">${f.falta ? `<button class="grande" data-a="pagar-fatura" data-id="${esc(id)}" data-f="${f.id}">Marcar como paga</button><button class="grande neutro" data-a="pagar-parte" data-id="${esc(id)}" data-f="${f.id}">Paguei uma parte</button>` : ''}<button class="grande neutro" data-a="novo" data-tipo="cartao" data-c="${esc(id)}">Lançar compra</button><button class="grande neutro" data-a="cartao-form" data-id="${esc(id)}">Editar cartão</button></div>`
       : `<p class="vazio">Nenhuma compra neste cartão ainda.</p><div class="pilha"><button class="grande" data-a="novo" data-tipo="cartao" data-c="${esc(id)}">Lançar compra</button><button class="grande neutro" data-a="cartao-form" data-id="${esc(id)}">Editar cartão</button></div>`, esc(c.nome));
+  }
+
+  function pagarParte(id, fid) {
+    const c = cartaoDe(id), f = c && D.faturas(S, c).find(x => x.id === fid); if (!f?.falta) return;
+    form('Pagar parte da fatura', `${campoValor('p-valor', 0, 'Quanto pagou')}<p class="nota">Faltam ${val(f.falta)}. O que pagar já libera limite.</p>`, 'Confirmar', () => {
+      const v = ler($('#p-valor').value); if (!v) return erro('Coloque o valor.'); if (v > f.falta) return erro(`A fatura tem só ${brl(f.falta)} em aberto.`);
+      pronto(`${val(v)} pagos na fatura`, mudar(s => D.pagarFatura(s, f, D.hoje(), v)), 'gasto');
+    });
   }
 
   /* acontecimentos */
@@ -539,7 +557,7 @@
     pagar: d => { const f = achar('fixos', d.id), rs = D.resumo(S), x = [...rs.contas, ...rs.receber].find(y => y.f?.id === d.id && y.venc === d.v), g = f?.tipo === 'ganho'; if (!f || !x || x.paga) return; pronto(g ? `${f.nome} entrou` : `${f.nome} paga`, mudar(s => D.pagar(s, f, d.v, D.hoje())), g ? 'ganho' : 'gasto'); },
     pular: d => { const f = achar('fixos', d.id); if (f) tirar(`${f.nome} fora deste mês`, s => D.pular(s, f, d.v)); },
     'pagar-fatura': d => { const c = cartaoDe(d.id), f = c && D.faturas(S, c).find(x => x.id === d.f); if (f?.falta) pronto(`Fatura ${c.nome} paga`, mudar(s => D.pagarFatura(s, f)), 'gasto'); },
-    conta: fichaConta, cartao: d => fichaCartao(d.id, d.f), 'cartao-form': d => formCartao(cartaoDe(d.id)), limite: d => formLimite(d.k), meta: d => fichaMeta(d.id), 'meta-form': d => formMeta(S.metas.find(m => m.id === d.id)), mover: d => mover(d.id, +d.s),
+    'pagar-parte': d => pagarParte(d.id, d.f), conta: fichaConta, cartao: d => fichaCartao(d.id, d.f), 'cartao-form': d => formCartao(cartaoDe(d.id)), limite: d => formLimite(d.k), meta: d => fichaMeta(d.id), 'meta-form': d => formMeta(S.metas.find(m => m.id === d.id)), mover: d => mover(d.id, +d.s),
     'evento-novo': novoEvento, 'evento-tipo': d => formEvento(null, d.t, d.k), evento: d => fichaEvento(d.id), 'evento-form': d => formEvento(S.eventos.find(e => e.id === d.id)), aconteceu: d => aconteceu(d.id),
     'tirar-evento': d => tirar('Acontecimento excluído', s => { s.eventos = s.eventos.filter(e => e.id !== d.id); }),
     guardar: () => !S.metas.length ? formMeta() : S.metas.length === 1 ? mover(S.metas[0].id, 1) : abrir(`<ul class="linhas">${S.metas.map(m => `<li><button class="linha" data-a="mover" data-s="1" data-id="${esc(m.id)}"><span class="selo">${ico('target')}</span><span class="txt"><b>${esc(m.nome)}</b><small>${val(D.guardado(S, m))} de ${val(m.alvo)}</small></span>${seta()}</button></li>`).join('')}</ul>`, 'Guardar em qual meta?'),
@@ -552,8 +570,8 @@
     excluir: () => { const { id, tipo } = lanc, l = tipo === 'cartao' ? 'compras' : 'tx'; tirar('Lançamento excluído', s => { s[l] = s[l].filter(t => t.id !== id); }); },
     mes: d => { hist.ciclo = D.cicloMais(hist.ciclo, +d.n, S.dia); hist.cat = null; hist.max = 80; pintarHistorico(); }, 'ir-mes': d => { hist.ciclo = D.cicloDe(d.id, S.dia); hist.cat = null; hist.max = 80; pintarHistorico(); },
     filtro: d => { hist.tipo = d.k; hist.cat = null; pintarHistorico(); }, cat: d => { hist.cat = hist.cat === d.k ? null : d.k || null; hist.tipo = 'tudo'; pintarHistorico(); }, 'mais-lista': () => { hist.max += 200; pintarHistorico(); },
-    fixos: () => listaFixos(), ganhos: () => listaFixos('ganho'), fixo: d => formFixo(S.fixos.find(f => f.id === d.id), d.t), instalar: guiaInstalar, exportar, planilha, importar: () => $('#arquivo').click(), sync: () => window.capiSync?.abrir(),
-    vira: (d, b) => b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'),
+    fixos: () => listaFixos(), ganhos: () => listaFixos('ganho'), fixo: d => formFixo(S.fixos.find(f => f.id === d.id), d.t), instalar: guiaInstalar, exportar, planilha, importar: () => $('#arquivo').click(), sync: () => window.capiSync?.abrir(), avisos: () => window.capiSync?.avisos(),
+    vira: (d, b) => { b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); if (lanc && b.id === 'l-iof') lanc.iof = on('l-iof'); },
     sobra: () => { mudar(s => { s.sobra = !s.sobra; }); pintar(); },
     tema: () => abrir(`<ul class="linhas">${Object.entries(TEMAS).map(([k, n]) => `<li><button class="linha" data-a="por-tema" data-k="${k}"><span class="txt"><b>${n}</b></span>${tema() === k ? ico('check') : ''}</button></li>`).join('')}</ul>`, 'Aparência'),
     'por-tema': d => { try { localStorage.setItem('capi:tema', d.k); } catch {} porTema(); fechar(); },
@@ -602,6 +620,10 @@
     if (/^[\d,]$/.test(e.key)) tecla(e.key); else if (e.key === '.') tecla(','); else if (e.key === 'Backspace') tecla('x'); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); salvarLanc(); }
   });
 
+  // O Safari ignora o viewport e deixa dar zoom com pinca; em app isso nao existe.
+  for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+
   // Deslizar para o lado troca o mes no Historico, como em app.
   let toque = null;
   document.addEventListener('touchstart', e => { toque = aba === 'historico' && !folha.open && S && !hist.q && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
@@ -635,7 +657,7 @@
     if (D.dias(u, D.hoje()) >= 30) { try { localStorage.setItem('capi:copia', D.hoje()); } catch {} avisar('Faz um mês sem cópia de segurança', exportar, 'Guardar'); }
   }
   // Ponte para a sincronizacao (sync.js).
-  window.capiApp = { D, ler: () => S, trocar: s => { S = s; D.processar(S); D.salvar(S); if (!folha.open) { app.innerHTML = ''; pintar(); } }, abrir, form, erro, fechar, avisar, pintar, esc };
+  window.capiApp = { D, ler: () => S, trocar: s => { S = s; D.processar(S); D.salvar(S); if (!folha.open) { app.innerHTML = ''; pintar(); } }, abrir, form, erro, fechar, avisar, pintar, esc, mudar, ligado, on, val: brl };
 
   porTema();
   $('.ab-capi').innerHTML = capiSVG('calma'); $('.ab-marca').innerHTML = marca;

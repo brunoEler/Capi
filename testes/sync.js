@@ -1,7 +1,7 @@
 // Dois aparelhos contra um Supabase de mentira.
 const { chromium } = require('playwright'), a = require('assert'), http = require('http'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..'), TIPO = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2' };
-let linha = null, tok = 0, validos = new Set(), senha = 'segredo123';
+let agenda = null, ap = [], linha = null, tok = 0, validos = new Set(), senha = 'segredo123';
 const banco = http.createServer((q, s) => {
   let c = ''; q.on('data', d => c += d).on('end', () => {
     const r = (n, o) => { s.writeHead(n, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }); s.end(JSON.stringify(o)); };
@@ -11,6 +11,9 @@ const banco = http.createServer((q, s) => {
     if (u.pathname === '/auth/v1/user') { senha = b.password; return r(200, {}); }
     if (u.pathname.startsWith('/auth')) return r(200, {});
     if (!validos.has(t)) return r(401, {});
+    if (u.pathname === '/functions/v1/avisar') return r(200, b.acao === 'chave' ? { publica: 'BAAA' } : { aparelhos: ap.map(() => 201) });
+    if (u.pathname === '/rest/v1/aparelhos') { if (q.method === 'DELETE') { ap = []; return r(200, []); } ap = [b]; return r(201, ap); }
+    if (u.pathname.endsWith('/guardar_avisos')) { agenda = b.lista; return r(200, agenda.length); }
     if (q.method === 'GET') return r(200, linha ? [linha] : []);
     if (q.method === 'POST') { if (linha) return r(409, {}); linha = b; return r(201, [linha]); }
     if (u.searchParams.get('rev') !== 'eq.' + linha.rev) return r(200, []); linha = { ...linha, ...b }; r(200, [linha]);
@@ -31,6 +34,11 @@ const banco = http.createServer((q, s) => {
   // os dois mexem sem internet e depois se juntam
   await A.context().setOffline(true); await B.context().setOffline(true); await gasto(A, '20'); await gasto(B, '30'); await A.waitForTimeout(1500);
   await A.context().setOffline(false); await junta(A); await B.context().setOffline(false); await junta(B); await junta(A); const [x, y] = [await est(A), await est(B)], v = s => s.tx.map(t => t.valor).sort((m, n) => m - n); a.deepEqual(v(x), v(y)); a.deepEqual(v(x), [1000, 2000, 3000, 70100]);
+  // avisos: ativar, agenda que acompanha as contas, teste e desligar
+  await A.evaluate(() => { let i = null; const pm = { getSubscription: async () => i, subscribe: async () => i = { endpoint: 'https://web.push.apple.com/x', toJSON: () => ({ endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'p', auth: 'a' } }), unsubscribe: async () => { i = null; } } }; Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve({ pushManager: pm }) } }); window.PushManager ??= class {}; let pr = 'default'; window.Notification = class { static get permission() { return pr; } static async requestPermission() { return pr = 'granted'; } }; });
+  await A.click('[data-aba=conta]'); await A.click('[data-a=avisos]'); await A.click('text=Ativar avisos'); await A.waitForSelector('text=Enviar um teste'); a.equal(ap.length, 1); a(agenda.some(x => /Salário/.test(x.titulo))); a(agenda.every(x => new Date(x.quando) > new Date()));
+  await A.click('text=Enviar um teste'); await A.waitForSelector('text=Enviado, chega'); await A.click('#v-diario'); await A.click('dialog form button:text-is("Salvar")'); await A.waitForSelector('text=Avisos salvos'); await A.waitForTimeout(1800); a(agenda.some(x => /Gastou algo/.test(x.titulo)));
+  await A.click('[data-a=avisos]'); await A.waitForTimeout(300); if (process.argv[2]) await A.screenshot({ path: process.argv[2] }); await A.click('text=Desligar avisos'); await A.waitForSelector('text=Avisos desligados'); a.equal(ap.length, 0);
   // sessao vencida renova; revogada pede para entrar e nao perde nada
   await A.evaluate(() => { const s = JSON.parse(localStorage['capi:sessao']); s.ate = 0; localStorage['capi:sessao'] = JSON.stringify(s); }); await A.reload(); await A.waitForTimeout(1600); a(await A.evaluate(() => JSON.parse(localStorage['capi:sessao']).ate > Date.now()));
   validos.clear(); await A.evaluate(() => { const s = JSON.parse(localStorage['capi:sessao']); s.ate = 0; localStorage['capi:sessao'] = JSON.stringify(s); }); await A.reload(); await A.waitForSelector('text=Sua sessão acabou'); a.deepEqual(v(await est(A)), v(x));

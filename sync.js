@@ -55,7 +55,7 @@
   }
   async function fazer(escolha) {
     rodando = true; let n = 0;
-    try { do { denovo = false; await rodada(escolha); escolha = null; } while (denovo && ++n < 5); situacao = 'ok'; if (denovo) mudou(); }
+    try { do { denovo = false; await rodada(escolha); escolha = null; } while (denovo && ++n < 5); situacao = 'ok'; if (denovo) mudou(); mandarAgenda().catch(e => console.warn('agenda', e.tipo)); }
     catch (e) { situacao = e.tipo || 'erro'; if (!e.tipo) console.error(e); if (e.tipo === 'escolher') perguntar(); if (e.tipo === 'saiu') A().avisar('Sua sessão acabou', abrir, 'Entrar'); }
     finally { rodando = false; }
     const aberta = document.querySelector('#folha[open]'); if (!aberta && document.querySelector('[data-a=sync]')) A().pintar();
@@ -96,15 +96,70 @@
     if (!ses) return entrar();
     A().abrir(`<p class="nota">${A().esc(ses.email)}<br>${TXT[situacao] || 'Conectando...'}</p><div class="pilha" style="margin-top:16px"><button class="grande" data-s="agora">Sincronizar agora</button><button class="grande neutro" data-s="sair">Sair da conta</button></div>`, 'Sua conta');
   }
-  async function sair() { const s = ses; guardaSes(null); guardaBase(null); situacao = ''; if (s) auth('logout?scope=local', {}, 'POST', s.token).catch(() => {}); }
+
+  /* ---------- avisos no celular ---------- */
+  const podePush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const solto = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  const comAviso = () => le('capi:avisos') === true && podePush() && Notification.permission === 'granted';
+  const funcao = async acao => pede('/functions/v1/avisar', { method: 'POST', body: JSON.stringify({ acao }) }, await token());
+  async function registrar() {
+    const reg = await navigator.serviceWorker.ready; let i = await reg.pushManager.getSubscription();
+    if (!i) i = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob((await funcao('chave')).publica.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
+    const j = i.toJSON();
+    await pede('/rest/v1/aparelhos?on_conflict=endpoint', { method: 'POST', body: JSON.stringify({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }), headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }, await token());
+    poe('capi:avisos', true);
+  }
+  let ultimaAgenda = '';
+  async function mandarAgenda() {
+    const S = A().ler(); if (!ses || !S || !comAviso()) return;
+    const D = A().D, agora = new Date(), l = D.agenda(S, D.hoje(), c => S.oculto ? 'Valor no app' : A().val(c))
+      .map(x => { const d = D.data(x.dia); d.setHours(x.hora); return { chave: x.chave, quando: d.toISOString(), titulo: x.titulo.slice(0, 110), corpo: x.corpo.slice(0, 280) }; }).filter(x => new Date(x.quando) > agora);
+    const t = JSON.stringify(l); if (t === ultimaAgenda) return;
+    await pede('/rest/v1/rpc/guardar_avisos', { method: 'POST', body: JSON.stringify({ lista: l }) }, await token()); ultimaAgenda = t;
+  }
+  async function desligar(t) {
+    poe('capi:avisos', null); ultimaAgenda = '';
+    const i = podePush() && await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!i) return;
+    await pede('/rest/v1/aparelhos?endpoint=eq.' + encodeURIComponent(i.endpoint), { method: 'DELETE' }, t || await token()).catch(() => {}); await i.unsubscribe();
+  }
+  function avisos() {
+    if (solto()) return A().abrir('<p class="nota">No iPhone, os avisos só funcionam na Capi instalada. Abra pelo ícone da tela de início e volte aqui.</p>', 'Avisos no celular');
+    if (!podePush()) return A().abrir('<p class="nota">Este navegador não recebe avisos. No iPhone, precisa do iOS 16.4 ou mais novo.</p>', 'Avisos no celular');
+    if (!ses) return A().abrir('<p class="nota">Os avisos saem da sua conta. Entre nela primeiro.</p><button class="grande" data-a="sync" style="margin-top:16px">Entrar na conta</button>', 'Avisos no celular');
+    if (Notification.permission === 'denied') return A().abrir('<p class="nota">Os avisos da Capi estão bloqueados. No iPhone: Ajustes, Notificações, Capi, Permitir Notificações.</p>', 'Avisos no celular');
+    if (!comAviso()) return A().abrir('<p class="nota">A Capi avisa quando uma conta está para vencer e quando cai dinheiro. Você escolhe o que quer receber.</p><p class="erro" role="alert"></p><button class="grande" data-s="ligar" style="margin-top:16px">Ativar avisos</button>', 'Avisos no celular');
+    const p = A().ler().avisos, l = A().ligado;
+    A().form('Avisos no celular', l('v-contas', 'Contas e faturas', 'Na véspera, no dia e se atrasar, às 9h', p.contas) + l('v-entradas', 'Dinheiro que entra', 'Salário, outros ganhos e acontecimentos', p.entradas) + l('v-diario', 'Lembrete para anotar', 'Todo dia às 20h', p.diario), 'Salvar', () => {
+      const n = { contas: A().on('v-contas'), entradas: A().on('v-entradas'), diario: A().on('v-diario') };
+      A().mudar(s => { s.avisos = n; }); A().fechar(() => { A().pintar(); A().avisar('Avisos salvos'); });
+    }, '<button type="button" class="grande neutro" data-s="teste">Enviar um teste</button><button type="button" class="grande perigo" data-s="desligar">Desligar avisos</button>');
+  }
+  async function ligar(b) {
+    // O pedido de permissao precisa vir direto do toque: nada pode ser esperado antes dele.
+    const pedido = Notification.requestPermission(); b.disabled = true; b.textContent = 'Ativando...';
+    try { if (await pedido !== 'granted') return avisos(); await registrar(); await mandarAgenda(); A().fechar(() => { A().pintar(); avisos(); }); }
+    catch (e) { console.error(e); b.disabled = false; b.textContent = 'Tentar de novo'; A().erro(e.tipo === 'rede' ? 'Sem conexão. Tente de novo.' : 'Não deu para ativar agora.'); }
+  }
+  async function testar(b) {
+    b.disabled = true; b.textContent = 'Enviando...';
+    try { await registrar(); const { aparelhos: l } = await funcao('teste'); b.textContent = l.some(x => x >= 200 && x < 300) ? 'Enviado, chega em instantes' : `Não foi entregue (${l.join(', ') || 'sem aparelho'})`; } catch { b.textContent = 'Não deu certo, tente de novo'; }
+    setTimeout(() => { b.disabled = false; }, 3000);
+  }
+
+  async function sair() { const s = ses; if (s && comAviso()) desligar(s.token).catch(() => {}); poe('capi:avisos', null); guardaSes(null); guardaBase(null); situacao = ''; if (s) auth('logout?scope=local', {}, 'POST', s.token).catch(() => {}); }
   document.addEventListener('click', e => {
     const k = e.target.closest('[data-s]')?.dataset.s; if (!k || /^-?1$/.test(k)) return;
+    const b = e.target.closest('[data-s]');
+    if (k === 'ligar') ligar(b);
+    if (k === 'teste') testar(b);
+    if (k === 'desligar') A().fechar(async () => { await desligar().catch(() => {}); A().pintar(); A().avisar('Avisos desligados'); });
     if (k === 'esqueci') esqueci();
     if (k === 'conta' || k === 'aparelho') A().fechar(async () => { await sincronizar(k); A().pintar(); if (situacao === 'ok') A().avisar('Conta conectada'); });
     if (k === 'agora') A().fechar(async () => { await sincronizar(); A().pintar(); A().avisar(TXT[situacao] || 'Não deu certo agora'); });
     if (k === 'sair') { sair(); A().fechar(() => { A().pintar(); A().avisar('Você saiu. Os dados continuam neste aparelho.'); }); }
   });
   window.capiSync = {
+    avisos, textoAvisos: () => comAviso() ? 'Ligados' : 'Contas, faturas e dinheiro que entra',
     ligado, mudou, abrir, sincronizar, dentro: () => !!ses,
     linha: () => ligado ? (ses ? ['Sua conta', TXT[situacao] || 'Conectando...', true] : ['Entrar na conta', 'Salvar na internet e usar em outro aparelho']) : null,
     esquecer: () => { sair(); },

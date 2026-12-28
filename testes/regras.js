@@ -88,6 +88,13 @@ const T = {
     D.processar(s, '2027-01-21'); r = D.resumo(s, '2027-01-21'); a.deepEqual([r.receber.length, r.pendente], [1, 20000]);
     D.lancar(s, { tipo: 'ganho', valor: 48000, cat: 'ferias', data: '2027-01-21', evento: 'e' }); a.equal(D.resumo(s, '2027-01-21').receber.length, 0); a(D.valido(s));
   },
+  'agenda de avisos'() {
+    const s = base('2026-12-20', { fixos: [fixo({ id: 'm', nome: 'Luz', auto: false, dia: 28 }), fixo({ id: 'x', nome: 'Net', dia: 30 }), fixo({ id: 'g', nome: 'Pe', tipo: 'ganho', cat: 'extra', dia: 22 })], cartoes: [{ id: 'c', nome: 'Roxo', limite: 0, fecha: 27, vence: 7 }], compras: [{ id: 'k', cartao: 'c', cat: 'casa', data: '2026-12-20', total: 900, vezes: 1 }] });
+    const antes = JSON.stringify(s), l = D.agenda(s, '2026-12-20', c => 'R$' + c / 100, 20), t = l.map(x => x.dia.slice(5) + ' ' + x.titulo); a.equal(JSON.stringify(s), antes);
+    a.deepEqual(t, ['12-22 Pe', '12-27 Luz vence amanhã', '12-27 Fatura Roxo fechou', '12-28 Luz vence hoje', '12-29 Net vence amanhã', '12-30 Luz está em aberto', '01-05 Salário na conta', '01-06 Fatura Roxo vence amanhã', '01-07 Fatura Roxo vence hoje']);
+    D.pagar(s, s.fixos[0], '2026-12-28', '2026-12-20'); a(!D.agenda(s, '2026-12-20', String, 20).some(x => /Luz/.test(x.titulo)));
+    s.avisos = { contas: false, entradas: false, diario: true }; const d = D.agenda(s, '2026-12-20', String); a.equal(d.length, 30); a.equal(new Set(d.map(x => x.chave)).size, 30);
+  },
   'copias invalidas'() {
     a(D.valido({ ...D.novo(), v: 1 })); a(!D.valido({ ...D.novo(), dia: 5.5 })); a(!D.valido({ ...D.novo(), autos: null }));
     a(!D.valido({ ...D.novo(), tx: [{ id: '"><img>', tipo: 'gasto', valor: 1, data: '2026-01-01', cat: 'x' }] }));
