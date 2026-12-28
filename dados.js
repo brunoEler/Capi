@@ -65,7 +65,7 @@ const Dados = (() => {
     return !!s && (s.v === 1 || s.v === 2) && cent(s.salario) && ehDia(s.dia) && Array.isArray(s.tx) && Array.isArray(s.fixos)
       && talvez(s.nome, x => texto(x, 60)) && talvez(s.foto, x => x === '' || (texto(x, 120000) && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x))) && talvez(s.ultimoCiclo, x => /^\d{4}-(0[1-9]|1[0-2])$/.test(x)) && talvez(s.criado, ehData) && mapa(s.autos, () => true)
       && lista(s.tx, t => cent(t.valor) && ehData(t.data) && (t.tipo === 'gasto' || t.tipo === 'ganho') && ehId(t.cat) && talvez(t.desc, x => texto(x, 200)) && talvez(t.venc, ehData) && talvez(t.fixo, ehId) && talvez(t.fatura, x => /^\d{4}-\d{2}$/.test(x)) && talvez(t.cartao, ehId) && talvez(t.meta, ehId) && talvez(t.evento, ehId))
-      && lista(s.fixos, f => cent(f.valor) && ehDia(f.dia) && ehData(f.desde) && talvez(f.ate, ehData) && talvez(f.cartao, ehId) && texto(f.nome, 80) && ehId(f.cat) && talvez(f.tipo, x => x === 'gasto' || x === 'ganho'))
+      && lista(s.fixos, f => cent(f.valor) && ehDia(f.dia) && ehData(f.desde) && talvez(f.ate, ehData) && talvez(f.cartao, ehId) && talvez(f.meta, ehId) && texto(f.nome, 80) && ehId(f.cat) && talvez(f.tipo, x => x === 'gasto' || x === 'ganho'))
       && lista(s.cartoes, c => texto(c.nome, 60) && cent(c.limite) && ehDia(c.fecha) && ehDia(c.vence) && talvez(c.caixinha, ehId) && talvez(c.fora, cent))
       && lista(s.compras, c => ehId(c.cartao) && cent(c.total) && Number.isInteger(c.vezes) && c.vezes >= 1 && c.vezes <= 99 && ehData(c.data) && ehId(c.cat) && talvez(c.fixo, ehId) && talvez(c.venc, ehData) && talvez(c.desc, x => texto(x, 200)))
       && lista(s.metas, m => texto(m.nome, 60) && cent(m.alvo) && talvez(m.inicial, cent)) && mapa(s.limites, cent) && mapa(s.salarioMes, cent) && talvez(s.bruto, cent) && mapa(s.avisos, x => typeof x === 'boolean')
@@ -109,7 +109,7 @@ const Dados = (() => {
     if (!s.compras.some(x => x.id === c.id)) s.compras.push(c);
   }
   const D_ID = (f, venc) => 'auto:' + chaveMes(f, venc);
-  const pagar = (s, f, venc, dt) => lancar(s, { tipo: f.tipo === 'ganho' ? 'ganho' : 'gasto', valor: f.valor, desc: f.nome, cat: f.cat, data: dt, fixo: f.id, venc });
+  const pagar = (s, f, venc, dt) => lancar(s, { tipo: f.tipo === 'ganho' ? 'ganho' : 'gasto', valor: f.valor, desc: f.nome, cat: f.cat, data: dt, fixo: f.id, venc, ...(f.meta ? { meta: f.meta } : {}) });
 
   // Coloca o salario de cada ciclo novo e desconta as contas automaticas que venceram.
   function processar(s, dt = hoje()) {

@@ -118,6 +118,10 @@ const T = {
     f = D.ferias(81050, 15, '2027-01-11', true); a.equal(f.liquido, 49981); a.equal(f.meses.length, 1); a(Math.abs(f.meses[0].valor - 35054) <= 1); a(Math.abs(f.extra - 14927) <= 2);
     const s = base('2027-01-06', { salario: 70108, salarioMes: { '2027-02': 35054 } }); D.processar(s, '2027-03-06'); a.deepEqual(s.tx.map(t => t.valor), [70108, 35054, 70108]);
   },
+  'guardar todo mes na meta'() {
+    const s = base('2027-01-05', { metas: [{ id: 'r', nome: 'Reserva', alvo: 0 }], fixos: [fixo({ id: 'g', nome: 'Guardar', valor: 2000, dia: 6, cat: 'meta', meta: 'r', desde: '2027-01-01' })] });
+    a.equal(D.resumo(s, '2027-01-05').pendente, 2000); D.processar(s, '2027-02-07'); a.equal(D.guardado(s, s.metas[0]), 4000); a.equal(D.resumo(s, '2027-02-07').saiu, 0); a(D.valido(s));
+  },
   'copias invalidas'() {
     a(D.valido({ ...D.novo(), v: 1 })); a(!D.valido({ ...D.novo(), dia: 5.5 })); a(!D.valido({ ...D.novo(), autos: null }));
     a(!D.valido({ ...D.novo(), tx: [{ id: '"><img>', tipo: 'gasto', valor: 1, data: '2026-01-01', cat: 'x' }] }));

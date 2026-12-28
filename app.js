@@ -94,8 +94,7 @@
         <div class="saldo"><small>Saldo</small><strong id="saldo"></strong><div id="ritmo"></div></div>
         <div class="tanque"><div class="nivel" style="--n:0">
           ${onda('tras')}<div class="flut"><button data-a="toque" aria-label="Capi, a capivara">${capiSVG(humor(r))}</button></div>
-          ${onda('')}<div class="corpo-agua"></div><p class="regua"></p></div>
-          <div class="ideal"><span></span></div></div>
+          ${onda('')}<div class="corpo-agua"></div><p class="regua"></p></div></div>
       </div>
       <div class="miolo">
         <div class="atalhos">
@@ -126,7 +125,7 @@
       ${x.paga ? '' : x.f ? `<button class="pagar" data-a="pagar" data-id="${esc(x.f.id)}" data-v="${x.venc}">${x.f.tipo === 'ganho' ? 'Recebi' : 'Paguei'}</button>` : `<button class="pagar" data-a="pagar-fatura" data-id="${esc(x.fatura.cartao.id)}" data-f="${x.fatura.id}">Paguei</button>`}</li>`;
   }
   function atualizarInicio(r, primeira) {
-    const p = $('.tanque .capi'), idl = $('.ideal'), alvo = r.faltam / D.dias(r.c.ini, r.c.fim), olho = $('[data-a=olho]'), quando = curta(r.c.fim);
+    const p = $('.tanque .capi'), olho = $('[data-a=olho]'), quando = curta(r.c.fim);
     p.dataset.humor = humor(r); p.classList.toggle('seca', r.saldo <= 0);
     $('#inicial').outerHTML = avatar('id="inicial"'); $('#nome').textContent = S.nome || 'Sua conta';
     olho.innerHTML = ico(S.oculto ? 'eye-off' : 'eye'); olho.setAttribute('aria-label', S.oculto ? 'Mostrar valores' : 'Esconder valores');
@@ -135,8 +134,6 @@
     if (primeira) mostrado = r.saldo;
     contar(r.saldo);
     $('.regua').innerHTML = `Restam <b>${Math.round(r.nivel * 100)}%</b>`; $('.regua').hidden = r.nivel < .16 || S.oculto;
-    idl.hidden = !r.base || S.oculto || Math.abs(alvo - r.nivel) < .05; idl.style.setProperty('--n', alvo.toFixed(3)); idl.classList.toggle('dentro', alvo < r.nivel);
-    $('span', idl).textContent = `Ideal hoje: ${brl(Math.round(r.base * alvo / 100) * 100).replace(/,00$/, '')}`; $('span', idl).hidden = alvo < r.nivel && r.nivel - alvo < .24;
     $('#ritmo').innerHTML = r.livre >= 0
       ? `<p>Você pode gastar <b>${val(r.porDia)}</b> por dia até ${quando}</p>${r.pendente ? `<p>${val(r.pendente)} já separados para contas</p>` : ''}`
       : `<p>Faltam <b>${val(-r.livre)}</b> para chegar em ${quando}</p>${r.pendente ? '<p>Já contando as contas a pagar</p>' : ''}`;
@@ -184,8 +181,7 @@
     const p = partes(); if (!p) return;
     for (let i = 0; i < 5; i++) { const g = document.createElement('i'), w = 3 + Math.random() * 5; g.className = 'bolha'; g.style.cssText = `width:${w}px;height:${w}px;left:${p.f.offsetLeft + x + 40 + Math.random() * 40}px`; p.nivel.append(g); faz(g, [{ transform: 'translateY(52px)', opacity: 0 }, { opacity: .7, offset: .3 }, { transform: 'translateY(8px)', opacity: 0 }], { duration: 900, delay: i * 130, fill: 'both' }).then(() => g.remove()); }
   }
-  // Com a agua baixa, o texto "Ideal hoje" fica a esquerda: ela nao para em cima dele.
-  const largura = () => { const p = partes(), t = $('.ideal:not(.dentro):not([hidden]) span'); return Math.max(0, p.f.offsetLeft - (t ? t.offsetWidth + 34 : 14)); };
+  const largura = () => Math.max(0, partes().f.offsetLeft - 14);
   const olhar = d => { const b = $('.flut button'); b.style.transform = d < 0 ? 'scaleX(-1)' : 'none'; };
   const ATOS = {
     async emergir() {
@@ -302,7 +298,7 @@
         ${ajuste('importar', 'upload', 'Trazer uma cópia', 'Substitui o que está aqui')}
         ${ajuste('planilha', 'sheet', 'Exportar planilha', 'Lançamentos em CSV, abre no Excel')}
         ${ajuste('apagar', 'trash-2', 'Apagar tudo', 'Remove os dados deste aparelho')}</ul></div>
-      <p class="rodape">${marca}Versão 3.8. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
+      <p class="rodape">${marca}Versão 3.9. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
   }
 
   /* ---------- pintura ---------- */
@@ -616,10 +612,15 @@
     }, k ? excluirBtn('tirar-limite', k, 'Tirar limite') : '');
   }
   function formMeta(m) {
-    const cx = m && ehCaixinha(m.id);
-    form(cx ? 'Caixinha de crédito' : m ? 'Editar meta' : 'Nova meta', `${campoTexto('m-nome', m?.nome, cx ? 'Nome' : 'Para quê', 'Viagem, reserva...')}${cx ? '' : campoValor('m-alvo', m?.alvo, 'Quanto quer juntar (opcional)')}`, 'Salvar', () => {
+    const cx = m && ehCaixinha(m.id), fx = m && S.fixos.find(f => f.meta === m.id);
+    form(cx ? 'Caixinha de crédito' : m ? 'Editar meta' : 'Nova meta', `${campoTexto('m-nome', m?.nome, cx ? 'Nome' : 'Para quê', 'Viagem, reserva...')}${cx ? '' : `${campoValor('m-alvo', m?.alvo, 'Quanto quer juntar (opcional)')}<div class="campos">${campoValor('m-mes', fx?.valor, 'Guardar todo mês (opcional)')}${campoDia('m-dia', fx?.dia || Math.min(28, S.dia + 1), 'No dia')}</div>`}`, 'Salvar', () => {
       const n = { nome: $('#m-nome').value.trim(), alvo: cx ? m.alvo : ler($('#m-alvo').value) }; if (!n.nome) return erro('Dê um nome para a meta.');
-      pronto(cx ? 'Nome salvo' : 'Meta salva', mudar(s => { const x = m && s.metas.find(y => y.id === m.id); if (x) Object.assign(x, n); else s.metas.push({ id: D.id(), ...n }); }));
+      const mes = cx ? 0 : ler($('#m-mes').value), dia = cx ? 1 : +$('#m-dia').value;
+      pronto(cx ? 'Nome salvo' : 'Meta salva', mudar(s => {
+        let x = m && s.metas.find(y => y.id === m.id); if (x) Object.assign(x, n); else s.metas.push(x = { id: D.id(), ...n });
+        const f = s.fixos.find(y => y.meta === x.id), v = { nome: 'Guardar: ' + n.nome, valor: mes, dia, cat: 'meta', auto: true };
+        if (!mes) s.fixos = s.fixos.filter(y => y.meta !== x.id); else if (f) D.mudarFixo(s, f, v); else s.fixos.push({ id: D.id(), meta: x.id, desde: D.hoje(), ...v });
+      }));
     }, m && !cx ? excluirBtn('tirar-meta', m.id, 'Excluir meta') : '');
   }
   function fichaMeta(id) {
@@ -750,14 +751,14 @@
     guardar: () => S.metas.length ? abrir(`<ul class="linhas">${S.metas.map(m => { const cx = ehCaixinha(m.id); return `<li><button class="linha" data-a="mover" data-s="1" data-id="${esc(m.id)}"><span class="selo">${ico(cx ? 'credit-card' : 'target')}</span><span class="txt"><b>${cx ? 'Caixinha de crédito' : esc(m.nome)}</b><small>${cx ? 'Vira limite no cartão' : val(D.guardado(S, m)) + (m.alvo ? ` de ${val(m.alvo)}` : '')}</small></span>${seta()}</button></li>`; }).join('')}<li><button class="linha" data-a="meta-form"><span class="selo">${ico('plus')}</span><span class="txt"><b>Nova meta</b><small>Viagem, reserva de emergência...</small></span>${seta()}</button></li></ul>`, 'Guardar onde?') : formMeta(),
     'tirar-cartao': d => tirar('Cartão excluído', s => { s.cartoes = s.cartoes.filter(c => c.id !== d.id); s.compras = s.compras.filter(c => c.cartao !== d.id); s.fixos.forEach(f => { if (f.cartao === d.id) delete f.cartao; }); }),
     'tirar-limite': d => tirar('Limite retirado', s => { delete s.limites[d.id]; }),
-    'tirar-meta': d => { const m = achar('metas', d.id), g = D.guardado(S, m); tirar(g ? `Meta excluída, ${val(g)} voltaram ao saldo` : 'Meta excluída', s => { if (g > 0) D.moverMeta(s, m, -g); s.metas = s.metas.filter(x => x.id !== d.id); s.cartoes.forEach(c => { if (c.caixinha === d.id) { c.limite = 0; delete c.caixinha; delete c.fora; } }); }); },
+    'tirar-meta': d => { const m = achar('metas', d.id), g = D.guardado(S, m); tirar(g ? `Meta excluída, ${val(g)} voltaram ao saldo` : 'Meta excluída', s => { if (g > 0) D.moverMeta(s, m, -g); s.metas = s.metas.filter(x => x.id !== d.id); s.fixos = s.fixos.filter(f => f.meta !== d.id); s.cartoes.forEach(c => { if (c.caixinha === d.id) { c.limite = 0; delete c.caixinha; delete c.fora; } }); }); },
     'tirar-fixo': d => tirar('Excluído', s => { s.fixos = s.fixos.filter(f => f.id !== d.id); }),
     tipo: d => { if (lanc.tipo === d.k) return; if (d.k === 'cartao' && !S.cartoes.length) { const l = lanc; return formCartao(null, () => abrirLanc({ ...l, tipo: 'cartao', cat: CATS.cartao.some(c => c[0] === l.cat) ? l.cat : 'mercado' })); } lanc.tipo = d.k; if (!CATS[d.k].some(c => c[0] === lanc.cat)) lanc.cat = CATS[d.k][0][0]; pintarLanc(true); },
     lcat: d => { lanc.cat = d.k; pintarLanc(); }, tecla: d => tecla(d.k), 'salvar-lanc': salvarLanc,
     excluir: () => { const { id, tipo } = lanc, l = tipo === 'cartao' ? 'compras' : 'tx'; tirar('Lançamento excluído', s => { s[l] = s[l].filter(t => t.id !== id); }); },
     mes: d => { hist.ciclo = D.cicloMais(hist.ciclo, +d.n, S.dia); hist.cat = null; hist.max = 8; pintarHistorico(); }, 'ir-mes': d => { hist.ciclo = D.cicloDe(d.id, S.dia); hist.cat = null; hist.max = 8; pintarHistorico(); },
     filtro: d => { hist.tipo = d.k; hist.cat = null; pintarHistorico(); }, cat: d => { hist.cat = hist.cat === d.k ? null : d.k || null; hist.tipo = 'tudo'; pintarHistorico(); }, 'todas-cat': () => { hist.todas = true; pintarHistorico(); }, 'mais-lista': () => { hist.max += 20; pintarHistorico(); },
-    fixos: () => listaFixos(), ganhos: () => listaFixos('ganho'), fixo: d => formFixo(S.fixos.find(f => f.id === d.id), d.t), instalar: guiaInstalar, exportar, planilha, importar: () => $('#arquivo').click(), sync: () => window.capiSync?.abrir(), avisos: () => window.capiSync?.avisos(),
+    fixos: () => listaFixos(), ganhos: () => listaFixos('ganho'), fixo: d => { const f = S.fixos.find(x => x.id === d.id); f?.meta ? formMeta(S.metas.find(m => m.id === f.meta)) : formFixo(f, d.t); }, instalar: guiaInstalar, exportar, planilha, importar: () => $('#arquivo').click(), sync: () => window.capiSync?.abrir(), avisos: () => window.capiSync?.avisos(),
     foto: () => S.foto ? abrir(`<div class="ver-foto">${avatar()}</div><div class="pilha"><button class="grande" data-a="escolher-foto">Trocar foto</button><button class="grande perigo" data-a="tirar-foto">Remover foto</button></div>`, 'Foto de perfil') : $('#arq-foto').click(),
     'escolher-foto': () => $('#arq-foto').click(), 'tirar-foto': () => tirar('Foto removida', s => { s.foto = ''; }),
     vira: (d, b) => { b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); if (lanc && b.id === 'l-iof') lanc.iof = on('l-iof'); },

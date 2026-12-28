@@ -80,8 +80,6 @@ button:active{transform:scale(.97)}
 .flut{position:absolute;right:28px;top:-61px}.flut button{display:block}.flut button:active{opacity:.92}
 .flut .capi{width:112px}
 .regua{position:absolute;left:20px;top:17px;color:#fff;font-size:15px}.regua b{font-weight:600}
-.ideal{position:absolute;left:0;right:0;top:calc(var(--ar) + (1 - var(--n))*var(--curso));border-top:1.5px dashed var(--tr);color:var(--fraca);font-size:13px;padding-left:20px}
-.ideal span{position:absolute;left:20px;bottom:3px}.ideal.dentro span{bottom:auto;top:3px}.ideal.dentro{border-color:#ffffff80;color:#ffffffd0;z-index:2}
 
 .tela-inicio .miolo{position:relative;z-index:3;margin-top:-22px;background:var(--papel);border-radius:22px 22px 0 0;padding-top:16px}
 .atalhos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
