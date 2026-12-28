@@ -30,7 +30,7 @@ const Dados = (() => {
 
   const novo = () => ({
     v: 2, nome: '', foto: '', salario: 0, dia: 5, sobra: true, oculto: false,
-    fixos: [], tx: [], autos: {}, cartoes: [], compras: [], limites: {}, metas: [], eventos: [], planos: [], avisos: { contas: true, entradas: true, diario: false }, ultimoCiclo: null, criado: hoje(),
+    fixos: [], tx: [], autos: {}, cartoes: [], compras: [], limites: {}, metas: [], eventos: [], planos: [], bruto: 0, vt: false, salarioMes: {}, avisos: { contas: true, entradas: true, diario: false }, ultimoCiclo: null, criado: hoje(),
   });
 
   // Dado ilegivel nunca e sobrescrito em silencio: fica guardado e a tela avisa.
@@ -68,8 +68,8 @@ const Dados = (() => {
       && lista(s.fixos, f => cent(f.valor) && ehDia(f.dia) && ehData(f.desde) && talvez(f.ate, ehData) && talvez(f.cartao, ehId) && texto(f.nome, 80) && ehId(f.cat) && talvez(f.tipo, x => x === 'gasto' || x === 'ganho'))
       && lista(s.cartoes, c => texto(c.nome, 60) && cent(c.limite) && ehDia(c.fecha) && ehDia(c.vence) && talvez(c.caixinha, ehId) && talvez(c.fora, cent))
       && lista(s.compras, c => ehId(c.cartao) && cent(c.total) && Number.isInteger(c.vezes) && c.vezes >= 1 && c.vezes <= 99 && ehData(c.data) && ehId(c.cat) && talvez(c.fixo, ehId) && talvez(c.venc, ehData) && talvez(c.desc, x => texto(x, 200)))
-      && lista(s.metas, m => texto(m.nome, 60) && cent(m.alvo) && talvez(m.inicial, cent)) && mapa(s.limites, cent) && mapa(s.avisos, x => typeof x === 'boolean')
-      && lista(s.planos, p => texto(p.nome, 60) && lista(p.itens, i => texto(i.nome, 60) && cent(i.valor) && /^(entra|divida|quero)$/.test(i.tipo)))
+      && lista(s.metas, m => texto(m.nome, 60) && cent(m.alvo) && talvez(m.inicial, cent)) && mapa(s.limites, cent) && mapa(s.salarioMes, cent) && talvez(s.bruto, cent) && mapa(s.avisos, x => typeof x === 'boolean')
+      && lista(s.planos, p => texto(p.nome, 60) && talvez(p.ferias, f => cent(f.bruto) && Number.isInteger(f.dias) && f.dias > 0 && f.dias <= 30 && ehData(f.ini)) && lista(p.itens, i => texto(i.nome, 60) && cent(i.valor) && /^(entra|divida|quero)$/.test(i.tipo)))
       && lista(s.eventos, e => texto(e.nome, 60) && cent(e.valor) && ehData(e.data) && ehId(e.cat) && (e.tipo === 'gasto' || e.tipo === 'ganho'));
   }
   function atualizar(s) {
@@ -117,7 +117,7 @@ const Dados = (() => {
     let c = s.ultimoCiclo ? cicloMais({ id: s.ultimoCiclo }, 1, s.dia) : atual;
     if (c.id < atual.id) { const lim = cicloMais(atual, -60, s.dia); if (c.id < lim.id) c = lim; }
     for (; c.id <= atual.id; c = cicloMais(c, 1, s.dia)) {
-      if (s.salario > 0) { porSalario(s, c, s.salario); feito.salarios++; }
+      if (s.salario > 0) { const v = s.salarioMes?.[c.id] ?? s.salario; if (v > 0) { porSalario(s, c, v); feito.salarios++; } }
       s.ultimoCiclo = c.id;
     }
     for (const f of s.fixos) if (f.auto || noCartao(s, f)) for (const v of vencimentos(f, f.autoDesde > f.desde ? f.autoDesde : f.desde, dt)) {
@@ -234,6 +234,22 @@ const Dados = (() => {
     return { c, veio, entrou, saiu, saldo, base, nivel, contas, receber, pendente, livre, faltam, porDia: Math.max(0, Math.floor(livre / faltam)) };
   }
 
+  /* ---------- ferias ---------- */
+  // INSS por faixas (tabela de 2026). Nao calcula Imposto de Renda.
+  const inss = v => { let r = 0, de = 0; for (const [ate, p] of [[162100, .075], [290284, .09], [435427, .12], [847555, .14]]) { if (v <= de) break; r += (Math.min(v, ate) - de) * p; de = ate; } return Math.round(r); };
+  // Ferias pagas: dias + 1/3, menos INSS. Os meses em que ela cai tem salario so dos dias trabalhados.
+  function ferias(bruto, dias, ini, vt) {
+    const parte = n => Math.round(bruto * n / 30), base = parte(dias), terco = Math.round(base / 3), total = base + terco, normal = bruto - inss(bruto) - (vt ? Math.round(bruto * .06) : 0);
+    const d0 = data(ini), fim = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + dias - 1), cai = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 2), meses = [];
+    for (let m = new Date(d0.getFullYear(), d0.getMonth(), 1); m <= fim; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+      const ult = new Date(m.getFullYear(), m.getMonth() + 1, 0), a = d0 > m ? d0 : m, b = fim < ult ? fim : ult, fora = Math.round((b - a) / 864e5) + 1;
+      const trab = fora >= ult.getDate() ? 0 : Math.max(0, 30 - fora), sal = parte(trab), fer = Math.round(total * fora / dias), prox = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+      meses.push({ mes: iso(m).slice(0, 7), paga: iso(prox).slice(0, 7), fora, valor: Math.max(0, sal - (inss(sal + fer) - inss(fer)) - (vt ? Math.round(sal * .06) : 0)), normal });
+    }
+    const liquido = total - inss(total), perde = meses.reduce((n, m) => n + m.normal - m.valor, 0);
+    return { base, terco, inss: inss(total), liquido, cai: iso(cai), volta: iso(new Date(fim.getFullYear(), fim.getMonth(), fim.getDate() + 1)), meses, normal, perde, extra: liquido - perde };
+  }
+
   /* ---------- planos: a conta fecha? ---------- */
   function contaPlano(p) {
     const vale = p.itens.filter(i => !i.fora), soma = t => vale.reduce((n, i) => n + (i.tipo === t ? i.valor : 0), 0);
@@ -284,7 +300,7 @@ const Dados = (() => {
       if (Array.isArray(r[k])) {
         const M = x => new Map((x || []).map(i => [i.id, i])), B = M(b), A = M(a), L = M(l);
         r[k] = [...new Set([...L.keys(), ...A.keys()])].map(i => esc(B.get(i), A.get(i), L.get(i))).filter(Boolean);
-      } else if (k === 'autos' || k === 'limites') {
+      } else if (k === 'autos' || k === 'limites' || k === 'salarioMes') {
         r[k] = {};
         for (const i of new Set([...Object.keys(l || {}), ...Object.keys(a || {})])) { const v = esc(b?.[i], a?.[i], l?.[i]); if (v !== undefined) r[k][i] = v; }
       } else r[k] = k === 'ultimoCiclo' ? [a, l].filter(Boolean).sort().at(-1) ?? null : esc(b, a, l);
@@ -300,6 +316,6 @@ const Dados = (() => {
     return dif;
   }
 
-  return { contaPlano, caixinha, garantido, limite, livreNaMeta, noCartao, agenda, quebrado, pular, atualizar, faturaDaCompra, faturas, usado, pagarFatura, parcela, guardado, moverMeta, consumo, juntar, vencimentos, iso, data, hoje, id, dias, cicloDe, cicloMais, novo, carregar, salvar, apagar, valido, lancar, pagar, processar, mudarSalario, mudarDia, mudarFixo, resumo, acertar, doCiclo, soma };
+  return { ferias, contaPlano, caixinha, garantido, limite, livreNaMeta, noCartao, agenda, quebrado, pular, atualizar, faturaDaCompra, faturas, usado, pagarFatura, parcela, guardado, moverMeta, consumo, juntar, vencimentos, iso, data, hoje, id, dias, cicloDe, cicloMais, novo, carregar, salvar, apagar, valido, lancar, pagar, processar, mudarSalario, mudarDia, mudarFixo, resumo, acertar, doCiclo, soma };
 })();
 if (typeof module !== 'undefined') module.exports = Dados;

@@ -225,3 +225,6 @@ dialog:has(#parcelas:not(:empty)) .teclas button{height:44px}
 /* sem barra de rolagem: em app ela nao aparece */
 html,body,dialog,.rola{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height:0}
 .mais-l{margin:14px 0 6px}
+
+.calc{margin-top:6px;background:var(--tom);border-radius:14px;padding:9px 12px}.calc .selo{background:var(--folha)}
+.fer{margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--tom)}.fer h2{margin-bottom:8px}.fer p{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.fer p b{white-space:nowrap;font-weight:600}.fer .so{display:block;padding-top:8px}.fer .acoes{padding:10px 0 2px}.fer .acoes button{background:var(--folha)}

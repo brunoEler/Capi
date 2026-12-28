@@ -112,6 +112,12 @@ const T = {
     p.itens[0].valor = 60000; r = D.contaPlano(p); a.deepEqual([r.cortar.map(x => x.nome), r.pagar.map(x => x.nome)], [['jogo', 'fone'], ['luz']]);
     a(D.valido({ ...D.novo(), planos: [p] }));
   },
+  'ferias e salario menor'() {
+    let f = D.ferias(81050, 30, '2027-02-01', true); a.deepEqual([f.normal, f.base, f.terco, f.liquido, f.cai], [70108, 81050, 27017, 99962, '2027-01-30']);
+    a.deepEqual(f.meses.map(m => [m.mes, m.paga, m.fora]), [['2027-02', '2027-03', 28], ['2027-03', '2027-04', 2]]); a.equal(f.meses[0].valor, 0);
+    f = D.ferias(81050, 15, '2027-01-11', true); a.equal(f.liquido, 49981); a.equal(f.meses.length, 1); a(Math.abs(f.meses[0].valor - 35054) <= 1); a(Math.abs(f.extra - 14927) <= 2);
+    const s = base('2027-01-06', { salario: 70108, salarioMes: { '2027-02': 35054 } }); D.processar(s, '2027-03-06'); a.deepEqual(s.tx.map(t => t.valor), [70108, 35054, 70108]);
+  },
   'copias invalidas'() {
     a(D.valido({ ...D.novo(), v: 1 })); a(!D.valido({ ...D.novo(), dia: 5.5 })); a(!D.valido({ ...D.novo(), autos: null }));
     a(!D.valido({ ...D.novo(), tx: [{ id: '"><img>', tipo: 'gasto', valor: 1, data: '2026-01-01', cat: 'x' }] }));

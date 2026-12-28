@@ -302,7 +302,7 @@
         ${ajuste('importar', 'upload', 'Trazer uma cópia', 'Substitui o que está aqui')}
         ${ajuste('planilha', 'sheet', 'Exportar planilha', 'Lançamentos em CSV, abre no Excel')}
         ${ajuste('apagar', 'trash-2', 'Apagar tudo', 'Remove os dados deste aparelho')}</ul></div>
-      <p class="rodape">${marca}Versão 3.7. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
+      <p class="rodape">${marca}Versão 3.8. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
   }
 
   /* ---------- pintura ---------- */
@@ -517,8 +517,8 @@
   function sugestoes(p) {
     const r = D.resumo(S), l = [], tem = o => p.itens.some(i => i.orig === o);
     if (r.saldo > 0) l.push({ orig: 'saldo', tipo: 'entra', nome: 'Saldo de hoje', valor: r.saldo });
-    for (const x of r.receber) if (!x.paga) l.push({ orig: 'r:' + (x.e || x.f).id, tipo: 'entra', nome: (x.e || x.f).nome, valor: x.valor });
-    for (const e of S.eventos) if (e.tipo === 'ganho' && !S.tx.some(t => t.evento === e.id)) l.push({ orig: 'r:' + e.id, tipo: 'entra', nome: e.nome, valor: e.valor });
+    for (const x of r.receber) if (!x.paga && x.e?.id !== 'ferias:' + p.id) l.push({ orig: 'r:' + (x.e || x.f).id, tipo: 'entra', nome: (x.e || x.f).nome, valor: x.valor });
+    for (const e of S.eventos) if (e.tipo === 'ganho' && e.id !== 'ferias:' + p.id && !S.tx.some(t => t.evento === e.id)) l.push({ orig: 'r:' + e.id, tipo: 'entra', nome: e.nome, valor: e.valor });
     for (const c of S.cartoes) for (const f of D.faturas(S, c)) if (f.falta) l.push({ orig: 'c:' + f.id + c.id, tipo: 'divida', nome: `Fatura ${c.nome}, ${limpo(F.m.format(D.data(f.venc)))}`, valor: f.falta });
     for (const x of r.contas) if (!x.paga && !x.fatura) l.push({ orig: 'd:' + (x.f || x.e).id, tipo: 'divida', nome: (x.f || x.e).nome, valor: x.valor });
     const v = new Set(); return l.filter(x => !tem(x.orig) && !v.has(x.orig) && v.add(x.orig)).slice(0, 8);
@@ -538,11 +538,33 @@
     abrir(`<div class="plastico placar${k.sobra < 0 ? ' alerta' : ''}"><small>${!k.entra ? 'Resultado' : k.sobra < 0 ? 'Não fecha, faltam' : 'A conta fecha, sobram'}</small><strong>${val(Math.abs(k.sobra))}</strong>
         <span class="fatias" role="img" aria-label="Dívidas ${val(k.dividas)}, compras ${val(k.quero)}, de ${val(k.entra)}">${fatia(k.dividas, 'f1')}${fatia(k.quero, 'f2')}</span>
         <span class="tres"><span><small>Entra</small><b>${val(k.entra)}</b></span><span><small><i class="f1"></i>Dívidas</small><b>${val(k.dividas)}</b></span><span><small><i class="f2"></i>Compras</small><b>${val(k.quero)}</b></span></span></div>
-      <p class="fala">${esc(fala)}</p>${p.itens.some(i => i.tipo === 'entra' && !i.fora && /f[eé]rias/i.test(i.nome)) ? '<p class="nota">Atenção: nas férias o salário vem adiantado. No pagamento seguinte costuma cair menos, ou nada.</p>' : ''}
+      <p class="fala">${esc(fala)}</p>${p.ferias ? blocoFerias(p) : ''}${!p.ferias && p.itens.some(i => i.tipo === 'entra' && !i.fora && /f[eé]rias/i.test(i.nome)) ? '<p class="nota">Atenção: nas férias o salário vem adiantado. No pagamento seguinte costuma cair menos, ou nada.</p>' : ''}${p.ferias ? '' : `<button class="linha calc" data-a="ferias" data-id="${esc(id)}"><span class="selo">${ico('sun')}</span><span class="txt"><b>Calcular minhas férias</b><small>Quanto recebo agora e quanto vem depois</small></span>${seta()}</button>`}
       ${sg.length ? `<p class="nota" style="margin-top:14px">Já sei disso, quer incluir?</p><div class="rola">${sg.map(x => `<button class="ficha" data-a="plano-sugere" data-id="${esc(id)}" data-k="${esc(x.orig)}">${ico('plus')}${esc(x.nome)} ${val(x.valor)}</button>`).join('')}</div>` : ''}
       ${Object.entries(SEC).map(([t, [h, sub]]) => { const l = p.itens.filter(i => i.tipo === t); return `<div class="sec"><header><h2>${h}</h2><button class="liga" data-a="plano-item" data-id="${esc(id)}" data-t="${t}">Adicionar</button></header>${l.length ? l.map(i => `<div class="opcao${i.fora ? ' fora' : ''}"><button role="checkbox" aria-checked="${!i.fora}" aria-label="Contar ${esc(i.nome)}" data-a="plano-liga" data-id="${esc(id)}" data-i="${esc(i.id)}"><i>${i.fora ? '' : ico('check')}</i></button><button data-a="plano-item" data-id="${esc(id)}" data-t="${t}" data-i="${esc(i.id)}"><span>${esc(i.nome)}${i.feito ? ` <small>${t === 'entra' ? 'recebido' : 'pago'}</small>` : ''}</span><b>${val(i.valor)}</b></button></div>`).join('') : `<p class="nota">${sub}</p>`}</div>`; }).join('')}
       <button class="grande perigo" data-a="tirar-plano" data-id="${esc(id)}">${ico('trash-2')}Excluir plano</button>`, esc(p.nome));
     folha.scrollTop = y;
+  }
+  /* ferias dentro do plano */
+  const mesNome = m => F.my.format(D.data(m + '-01')).split(' de ')[0];
+  const contaFerias = x => D.ferias(x.bruto, x.dias, x.ini, x.vt);
+  function blocoFerias(p) {
+    const f = contaFerias(p.ferias), tem = p.itens.some(i => i.orig === 'reserva'), usado = S.eventos.some(e => e.id === 'ferias:' + p.id);
+    return `<div class="fer"><h2>Depois das férias</h2>${f.meses.map(m => `<p><span>Salário que cai em ${mesNome(m.paga)}</span><b>${val(m.valor)}</b></p>`).join('')}<p class="nota"><span>Num mês normal</span><b>${val(f.normal)}</b></p>
+      <p class="nota so">Descontando isso, seu ganho a mais com as férias é de ${val(f.extra)}. O resto é salário adiantado.</p>
+      <div class="acoes">${tem || f.perde <= 0 ? '' : `<button data-a="ferias-reserva" data-id="${esc(p.id)}">Separar ${val(f.perde)}</button>`}<button data-a="ferias" data-id="${esc(p.id)}">Mudar</button></div>
+      ${usado ? '<p class="nota so">Já está nos Acontecimentos, e o próximo salário entra com o valor menor.</p>' : `<button class="liga" data-a="ferias-valer" data-id="${esc(p.id)}">Minhas férias estão marcadas</button>`}</div>`;
+  }
+  function formFerias(id) {
+    const p = planoDe(id), x = p.ferias || {}, d = new Date(); d.setMonth(d.getMonth() + 1, 1);
+    form('Calcular minhas férias', `${campoValor('h-bruto', x.bruto || S.bruto, 'Salário bruto (no contracheque)')}<div class="campos iguais"><label class="campo"><span>Quantos dias</span><select class="alto" id="h-dias">${[30, 20, 15, 14, 10].map(n => `<option ${n === (x.dias || 30) ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="campo"><span>Primeiro dia</span><input class="alto" id="h-ini" type="date" value="${x.ini || D.iso(d)}"></label></div>
+      ${ligado('h-vt', 'Desconta vale-transporte', '6% do salário, nos dias trabalhados', x.vt ?? S.vt)}<p class="nota">É uma estimativa com INSS e um terço. Não conta Imposto de Renda. O valor final é o do recibo de férias.</p>`, 'Calcular', () => {
+      const n = { bruto: ler($('#h-bruto').value), dias: +$('#h-dias').value, ini: $('#h-ini').value, vt: on('h-vt') }; if (!n.bruto) return erro('Coloque o salário bruto.'); if (!n.ini || n.ini < '2000-01-01') return erro('Escolha o primeiro dia.');
+      const f = contaFerias(n);
+      mudar(s => { const q = s.planos.find(y => y.id === id), i = q.itens.find(y => y.orig === 'ferias'), rs = q.itens.find(y => y.orig === 'reserva'); s.bruto = n.bruto; s.vt = n.vt; q.ferias = n;
+        if (i) Object.assign(i, { nome: `Férias, ${n.dias} dias`, valor: f.liquido }); else q.itens.unshift({ id: D.id(), orig: 'ferias', tipo: 'entra', nome: `Férias, ${n.dias} dias`, valor: f.liquido });
+        if (rs) rs.valor = Math.max(0, f.perde); });
+      fichaPlano(id);
+    }); aoSoltar = () => fichaPlano(id);
   }
   function itemPlano(id, t, iid) {
     const p = planoDe(id), i = p?.itens.find(x => x.id === iid); if (!p) return;
@@ -717,10 +739,12 @@
     'pagar-fatura': d => { const c = cartaoDe(d.id), f = c && D.faturas(S, c).find(x => x.id === d.f); if (f?.falta) pronto(`Fatura ${c.nome} paga`, mudar(s => D.pagarFatura(s, f)), 'gasto'); },
     'opcoes-pagar': d => opcoesPagar(d.id, d.f), 'pagar-caixinha': d => pagarCaixinha(d.id, d.f), 'pagar-parte': d => pagarParte(d.id, d.f), conta: fichaConta, cartao: d => fichaCartao(d.id, d.f), 'cartao-form': d => formCartao(cartaoDe(d.id)), limite: d => formLimite(d.k), meta: d => fichaMeta(d.id), 'meta-form': d => formMeta(S.metas.find(m => m.id === d.id)), mover: d => mover(d.id, +d.s),
     plano: d => fichaPlano(d.id), 'plano-novo': novoPlano, 'nome-plano': d => { $('#n-plano').value = d.k; }, 'plano-item': d => itemPlano(d.id, d.t, d.i), 'plano-mais': () => maisUm?.(),
-    'plano-liga': d => noPlano(d, (p, i) => { if (i.fora) delete i.fora; else i.fora = true; }), 'plano-tira': d => noPlano(d, p => { p.itens = p.itens.filter(i => i.id !== d.i); }),
+    'plano-liga': d => noPlano(d, (p, i) => { if (i.fora) delete i.fora; else i.fora = true; }), 'plano-tira': d => noPlano(d, (p, i) => { if (i?.orig === 'ferias') delete p.ferias; p.itens = p.itens.filter(x => x.id !== d.i); }),
     'plano-sugere': d => { const x = sugestoes(planoDe(d.id)).find(y => y.orig === d.k); if (x) noPlano(d, p => p.itens.push({ id: D.id(), ...x })); },
     'plano-feito': d => { noPlano(d, (p, i, s) => { i.feito = true; D.lancar(s, { tipo: i.tipo === 'entra' ? 'ganho' : 'gasto', valor: i.valor, desc: i.nome, cat: i.tipo === 'entra' ? 'extra' : i.tipo === 'divida' ? 'contas' : 'compras', data: D.hoje() }); }); avisarNaFolha('Lançado no saldo'); },
-    'tirar-plano': d => tirar('Plano excluído', s => { s.planos = s.planos.filter(p => p.id !== d.id); }),
+    ferias: d => formFerias(d.id), 'ferias-reserva': d => noPlano(d, p => p.itens.push({ id: D.id(), orig: 'reserva', tipo: 'divida', nome: 'Guardar para o salário menor', valor: contaFerias(p.ferias).perde })),
+    'ferias-valer': d => noPlano(d, (p, _, s) => { const f = contaFerias(p.ferias); s.eventos = s.eventos.filter(e => e.id !== 'ferias:' + p.id); s.eventos.push({ id: 'ferias:' + p.id, nome: 'Férias', tipo: 'ganho', cat: 'ferias', valor: f.liquido, data: f.cai }); for (const m of f.meses) s.salarioMes[m.paga] = m.valor; }),
+    'tirar-plano': d => tirar('Plano excluído', s => { const p = s.planos.find(x => x.id === d.id); if (p?.ferias && s.eventos.some(e => e.id === 'ferias:' + p.id)) for (const m of contaFerias(p.ferias).meses) delete s.salarioMes[m.paga]; s.eventos = s.eventos.filter(e => e.id !== 'ferias:' + d.id); s.planos = s.planos.filter(x => x.id !== d.id); }),
     'evento-novo': novoEvento, 'evento-tipo': d => formEvento(null, d.t, d.k), evento: d => fichaEvento(d.id), 'evento-form': d => formEvento(S.eventos.find(e => e.id === d.id)), aconteceu: d => aconteceu(d.id),
     'tirar-evento': d => tirar('Acontecimento excluído', s => { s.eventos = s.eventos.filter(e => e.id !== d.id); }),
     guardar: () => S.metas.length ? abrir(`<ul class="linhas">${S.metas.map(m => { const cx = ehCaixinha(m.id); return `<li><button class="linha" data-a="mover" data-s="1" data-id="${esc(m.id)}"><span class="selo">${ico(cx ? 'credit-card' : 'target')}</span><span class="txt"><b>${cx ? 'Caixinha de crédito' : esc(m.nome)}</b><small>${cx ? 'Vira limite no cartão' : val(D.guardado(S, m)) + (m.alvo ? ` de ${val(m.alvo)}` : '')}</small></span>${seta()}</button></li>`; }).join('')}<li><button class="linha" data-a="meta-form"><span class="selo">${ico('plus')}</span><span class="txt"><b>Nova meta</b><small>Viagem, reserva de emergência...</small></span>${seta()}</button></li></ul>`, 'Guardar onde?') : formMeta(),
@@ -835,7 +859,7 @@
       // So sai da abertura com a tela de tras pronta.
       setTimeout(() => { ab.classList.add('sai'); document.body.classList.remove('abrindo'); setTimeout(() => ab.remove(), 680); }, Math.max(60, 420 - (performance.now() - t0)));
     }
-    setTimeout(() => v0 ? (reagir(v0[0]), avisar(v0[1])) : lembrarCopia(), 1300);
+    setTimeout(() => folha.open || aviso.childElementCount ? 0 : v0 ? (reagir(v0[0]), avisar(v0[1])) : lembrarCopia(), 1300);
     const q = new URLSearchParams(location.search).get('novo'); if (S && NOMES[q]) { history.replaceState(null, '', './'); abrirLanc({ tipo: q }); } }, 280);
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const tinha = !!navigator.serviceWorker.controller; let ja = false;
