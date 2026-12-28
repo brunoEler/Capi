@@ -30,7 +30,7 @@ const Dados = (() => {
 
   const novo = () => ({
     v: 2, nome: '', foto: '', salario: 0, dia: 5, sobra: true, oculto: false,
-    fixos: [], tx: [], autos: {}, cartoes: [], compras: [], limites: {}, metas: [], eventos: [], avisos: { contas: true, entradas: true, diario: false }, ultimoCiclo: null, criado: hoje(),
+    fixos: [], tx: [], autos: {}, cartoes: [], compras: [], limites: {}, metas: [], eventos: [], planos: [], avisos: { contas: true, entradas: true, diario: false }, ultimoCiclo: null, criado: hoje(),
   });
 
   // Dado ilegivel nunca e sobrescrito em silencio: fica guardado e a tela avisa.
@@ -69,6 +69,7 @@ const Dados = (() => {
       && lista(s.cartoes, c => texto(c.nome, 60) && cent(c.limite) && ehDia(c.fecha) && ehDia(c.vence) && talvez(c.caixinha, ehId) && talvez(c.fora, cent))
       && lista(s.compras, c => ehId(c.cartao) && cent(c.total) && Number.isInteger(c.vezes) && c.vezes >= 1 && c.vezes <= 99 && ehData(c.data) && ehId(c.cat) && talvez(c.fixo, ehId) && talvez(c.venc, ehData) && talvez(c.desc, x => texto(x, 200)))
       && lista(s.metas, m => texto(m.nome, 60) && cent(m.alvo) && talvez(m.inicial, cent)) && mapa(s.limites, cent) && mapa(s.avisos, x => typeof x === 'boolean')
+      && lista(s.planos, p => texto(p.nome, 60) && lista(p.itens, i => texto(i.nome, 60) && cent(i.valor) && /^(entra|divida|quero)$/.test(i.tipo)))
       && lista(s.eventos, e => texto(e.nome, 60) && cent(e.valor) && ehData(e.data) && ehId(e.cat) && (e.tipo === 'gasto' || e.tipo === 'ganho'));
   }
   function atualizar(s) {
@@ -233,6 +234,20 @@ const Dados = (() => {
     return { c, veio, entrou, saiu, saldo, base, nivel, contas, receber, pendente, livre, faltam, porDia: Math.max(0, Math.floor(livre / faltam)) };
   }
 
+  /* ---------- planos: a conta fecha? ---------- */
+  function contaPlano(p) {
+    const vale = p.itens.filter(i => !i.fora), soma = t => vale.reduce((n, i) => n + (i.tipo === t ? i.valor : 0), 0);
+    const entra = soma('entra'), dividas = soma('divida'), quero = soma('quero'), sobra = entra - dividas - quero, r = { entra, dividas, quero, sobra, cortar: [], pagar: [] };
+    if (sobra >= 0) return r;
+    // Nao fecha: primeiro mexe no que e desejo. Um item so, o menor que resolve; senao, os maiores ate resolver.
+    const falta = -sobra, q = vale.filter(i => i.tipo === 'quero').sort((a, b) => a.valor - b.valor), um = q.find(i => i.valor >= falta);
+    if (um) r.cortar = [um];
+    else { let n = 0; for (const i of q.reverse()) { if (n >= falta) break; r.cortar.push(i); n += i.valor; } }
+    // Nem sem os desejos: diz quais dividas cabem, na ordem da lista.
+    if (dividas > entra) { let n = entra; for (const i of vale) if (i.tipo === 'divida' && i.valor <= n) { r.pagar.push(i); n -= i.valor; } }
+    return r;
+  }
+
   /* ---------- agenda de avisos ---------- */
   // Simula os proximos dias numa copia e lista o que vale avisar. "dinheiro" formata (ou esconde) os valores.
   function agenda(s, dt, dinheiro, ate = 45) {
@@ -285,6 +300,6 @@ const Dados = (() => {
     return dif;
   }
 
-  return { caixinha, garantido, limite, livreNaMeta, noCartao, agenda, quebrado, pular, atualizar, faturaDaCompra, faturas, usado, pagarFatura, parcela, guardado, moverMeta, consumo, juntar, vencimentos, iso, data, hoje, id, dias, cicloDe, cicloMais, novo, carregar, salvar, apagar, valido, lancar, pagar, processar, mudarSalario, mudarDia, mudarFixo, resumo, acertar, doCiclo, soma };
+  return { contaPlano, caixinha, garantido, limite, livreNaMeta, noCartao, agenda, quebrado, pular, atualizar, faturaDaCompra, faturas, usado, pagarFatura, parcela, guardado, moverMeta, consumo, juntar, vencimentos, iso, data, hoje, id, dias, cicloDe, cicloMais, novo, carregar, salvar, apagar, valido, lancar, pagar, processar, mudarSalario, mudarDia, mudarFixo, resumo, acertar, doCiclo, soma };
 })();
 if (typeof module !== 'undefined') module.exports = Dados;

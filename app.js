@@ -266,6 +266,7 @@
     const con = D.consumo(S, D.cicloDe(D.hoje(), S.dia)).por, futuros = S.eventos.filter(e => !S.tx.some(t => t.evento === e.id)).sort((a, b) => a.data.localeCompare(b.data)), fx = fixas('gasto'), tf = fx.reduce((n, f) => n + f.valor, 0);
     const vazio = (a, i, t, s) => `<ul class="linhas"><li><button class="linha" data-a="${a}"><span class="selo">${ico(i)}</span><span class="txt"><b>${t}</b><small>${s}</small></span>${seta()}</button></li></ul>`;
     app.innerHTML = `<section class="tela"><div class="miolo"><div class="cab"><h1>Planejar</h1></div>
+      <div class="bloco"><header><h2>A conta fecha?</h2>${S.planos.length ? '<button class="liga" data-a="plano-novo">Novo plano</button>' : ''}</header>${S.planos.length ? `<ul class="linhas">${S.planos.map(p => { const k = D.contaPlano(p); return `<li><button class="plano" data-a="plano" data-id="${esc(p.id)}"><span><b>${esc(p.nome)}</b><b class="${k.sobra < 0 ? 'atras' : 'mais'}">${sinal(k.sobra)}</b></span><small>${k.entra ? `${k.sobra < 0 ? 'Não fecha' : 'Fecha'}: entram ${val(k.entra)}, saem ${val(k.dividas + k.quero)}` : 'Falta dizer quanto vai entrar'}</small></button></li>`; }).join('')}</ul>` : vazio('plano-novo', 'calculator', 'Montar um plano', 'Férias, 13º, mês apertado: veja se dá para tudo')}</div>
       <div class="bloco"><header><h2>Cartões</h2>${S.cartoes.length ? '<button class="liga" data-a="cartao-form">Novo cartão</button>' : ''}</header>${S.cartoes.length ? `<ul class="linhas">${S.cartoes.map(c => { const f = faturaAtual(c), u = D.usado(S, c); return `<li><button class="plano" data-a="cartao" data-id="${esc(c.id)}"><span><b>${esc(c.nome)}</b><b>${val(f.falta || 0)}</b></span><small>${situacao(f)}</small>${D.limite(S, c) ? medidor(u / D.limite(S, c), u > D.limite(S, c)) + `<small>${u > D.limite(S, c) ? `Passou ${val(u - D.limite(S, c))} do limite` : `${val(D.limite(S, c) - u)} de limite livre`}</small>` : ''}</button></li>`; }).join('')}</ul>` : vazio('cartao-form', 'credit-card', 'Cadastrar cartão', 'Fatura, limite e compras parceladas')}</div>
       <div class="bloco"><header><h2>Limites do mês</h2>${Object.keys(S.limites).length ? '<button class="liga" data-a="limite">Novo limite</button>' : ''}</header>${Object.keys(S.limites).length ? `<ul class="linhas">${Object.entries(S.limites).map(([k, l]) => { const v = con[k] || 0; return `<li><button class="plano" data-a="limite" data-k="${esc(k)}"><span><b>${cat(k).n}</b><b>${val(v)}</b></span>${medidor(v / l, v > l)}<small class="${v > l ? 'atras' : ''}">${v > l ? `Passou ${val(v - l)} de ${val(l)}` : `Ainda pode ${val(l - v)} de ${val(l)}`}</small></button></li>`; }).join('')}</ul>` : vazio('limite', 'chart-column', 'Definir um limite', 'Quanto gastar com mercado, lazer...')}</div>
       ${S.cartoes.filter(c => D.caixinha(S, c)).map(c => { const m = D.caixinha(S, c), g = D.guardado(S, m), l = D.livreNaMeta(S, m); return `<div class="bloco"><header><h2>Caixinha de crédito</h2><button class="liga" data-a="mover" data-id="${esc(m.id)}" data-s="1">Pôr dinheiro</button></header><ul class="linhas"><li><button class="plano" data-a="meta" data-id="${esc(m.id)}"><span><b>${esc(c.nome)}</b><b>${val(g)}</b></span>${medidor((g - l) / Math.max(1, g))}<small>${val(g - l)} em uso no cartão, ${val(l)} livres para retirar</small></button></li></ul></div>`; }).join('')}
@@ -300,7 +301,7 @@
         ${ajuste('importar', 'upload', 'Trazer uma cópia', 'Substitui o que está aqui')}
         ${ajuste('planilha', 'sheet', 'Exportar planilha', 'Lançamentos em CSV, abre no Excel')}
         ${ajuste('apagar', 'trash-2', 'Apagar tudo', 'Remove os dados deste aparelho')}</ul></div>
-      <p class="rodape">${marca}Versão 3.5. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
+      <p class="rodape">${marca}Versão 3.6. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
   }
 
   /* ---------- pintura ---------- */
@@ -406,6 +407,8 @@
     });
   }
 
+  const avisarNaFolha = t => { const f = $('.fala', dentro); if (f) f.insertAdjacentHTML('beforebegin', `<p class="nota" role="status">${esc(t)}</p>`); };
+
   /* ---------- formularios ---------- */
   const campoValor = (id, v, rot) => `<label class="campo"><span>${rot}</span><span class="reais">R$<input class="dinheiro" id="${id}" inputmode="decimal" autocomplete="off" placeholder="0" value="${emTexto(v)}"></span></label>`;
   const opDias = d => Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${i + 1 === d ? 'selected' : ''}>${i + 1}</option>`).join('');
@@ -506,6 +509,52 @@
     const v = Math.min(f.falta, D.guardado(S, m));
     form('Usar o dinheiro guardado', `<p>${val(v)} saem da ${esc(m.nome)} e pagam ${v < f.falta ? 'parte da fatura' : 'a fatura inteira'}.</p><p class="nota">Seu limite diminui no mesmo valor, até você guardar de novo.</p>`, 'Confirmar', () => pronto('Fatura paga com a caixinha', mudar(s => { D.moverMeta(s, m, -v); D.pagarFatura(s, f, D.hoje(), v); })));
   }
+
+  /* planos */
+  const planoDe = id => S.planos.find(p => p.id === id);
+  // O que a Capi ja sabe e pode entrar no plano com um toque.
+  function sugestoes(p) {
+    const r = D.resumo(S), l = [], tem = o => p.itens.some(i => i.orig === o);
+    if (r.saldo > 0) l.push({ orig: 'saldo', tipo: 'entra', nome: 'Saldo de hoje', valor: r.saldo });
+    for (const x of r.receber) if (!x.paga) l.push({ orig: 'r:' + (x.e || x.f).id, tipo: 'entra', nome: (x.e || x.f).nome, valor: x.valor });
+    for (const e of S.eventos) if (e.tipo === 'ganho' && !S.tx.some(t => t.evento === e.id)) l.push({ orig: 'r:' + e.id, tipo: 'entra', nome: e.nome, valor: e.valor });
+    for (const c of S.cartoes) for (const f of D.faturas(S, c)) if (f.falta) l.push({ orig: 'c:' + f.id + c.id, tipo: 'divida', nome: `Fatura ${c.nome}, ${limpo(F.m.format(D.data(f.venc)))}`, valor: f.falta });
+    for (const x of r.contas) if (!x.paga && !x.fatura) l.push({ orig: 'd:' + (x.f || x.e).id, tipo: 'divida', nome: (x.f || x.e).nome, valor: x.valor });
+    const v = new Set(); return l.filter(x => !tem(x.orig) && !v.has(x.orig) && v.add(x.orig)).slice(0, 8);
+  }
+  function novoPlano() {
+    form('Novo plano', `${campoTexto('n-plano', '', 'Nome', 'Minhas férias')}<div class="fichas">${['Férias', '13º salário', 'Mês apertado', 'Sair das dívidas'].map(n => `<button type="button" class="ficha" data-a="nome-plano" data-k="${n}">${n}</button>`).join('')}</div>`, 'Criar plano', () => {
+      const n = $('#n-plano').value.trim(); if (!n) return erro('Dê um nome para o plano.');
+      const id = D.id(); mudar(s => s.planos.push({ id, nome: n, itens: [] })); fichaPlano(id);
+    });
+  }
+  const SEC = { entra: ['Vai entrar', 'Quanto vou receber', 'Férias'], divida: ['Dívidas e contas', 'O que preciso pagar', 'Loja, empréstimo...'], quero: ['Quero comprar', 'O que dá para adiar', 'Tênis, celular...'] };
+  function fichaPlano(id, y = 0) {
+    const p = planoDe(id); if (!p) return; const k = D.contaPlano(p), sg = sugestoes(p), nomes = l => l.map(i => i.nome).join(l.length > 2 ? ', ' : ' e '), tudo = Math.max(1, k.entra, k.dividas + k.quero);
+    const fala = !k.entra ? 'Comece dizendo quanto vai entrar.' : k.sobra > 0 ? `Dá para tudo. Você fica com ${val(k.sobra)}.` : !k.sobra ? 'Fecha certinho, mas não sobra nada.'
+      : k.dividas > k.entra ? `Só as dívidas já passam ${val(k.dividas - k.entra)}. ${k.pagar.length ? `Com o que entra, dá para pagar: ${nomes(k.pagar)}.` : 'Tente negociar ou parcelar.'}` : `Se adiar ${nomes(k.cortar)}, a conta fecha e sobram ${val(k.sobra + k.cortar.reduce((n, i) => n + i.valor, 0))}.`;
+    const fatia = (v, c) => v > 0 ? `<i class="${c}" style="width:${(v / tudo * 100).toFixed(2)}%"></i>` : '';
+    abrir(`<div class="plastico placar${k.sobra < 0 ? ' alerta' : ''}"><small>${!k.entra ? 'Resultado' : k.sobra < 0 ? 'Não fecha, faltam' : 'A conta fecha, sobram'}</small><strong>${val(Math.abs(k.sobra))}</strong>
+        <span class="fatias" role="img" aria-label="Dívidas ${val(k.dividas)}, compras ${val(k.quero)}, de ${val(k.entra)}">${fatia(k.dividas, 'f1')}${fatia(k.quero, 'f2')}</span>
+        <span class="tres"><span><small>Entra</small><b>${val(k.entra)}</b></span><span><small><i class="f1"></i>Dívidas</small><b>${val(k.dividas)}</b></span><span><small><i class="f2"></i>Compras</small><b>${val(k.quero)}</b></span></span></div>
+      <p class="fala">${esc(fala)}</p>${p.itens.some(i => i.tipo === 'entra' && !i.fora && /f[eé]rias/i.test(i.nome)) ? '<p class="nota">Atenção: nas férias o salário vem adiantado. No pagamento seguinte costuma cair menos, ou nada.</p>' : ''}
+      ${sg.length ? `<p class="nota" style="margin-top:14px">Já sei disso, quer incluir?</p><div class="rola">${sg.map(x => `<button class="ficha" data-a="plano-sugere" data-id="${esc(id)}" data-k="${esc(x.orig)}">${ico('plus')}${esc(x.nome)} ${val(x.valor)}</button>`).join('')}</div>` : ''}
+      ${Object.entries(SEC).map(([t, [h, sub]]) => { const l = p.itens.filter(i => i.tipo === t); return `<div class="sec"><header><h2>${h}</h2><button class="liga" data-a="plano-item" data-id="${esc(id)}" data-t="${t}">Adicionar</button></header>${l.length ? l.map(i => `<div class="opcao${i.fora ? ' fora' : ''}"><button role="checkbox" aria-checked="${!i.fora}" aria-label="Contar ${esc(i.nome)}" data-a="plano-liga" data-id="${esc(id)}" data-i="${esc(i.id)}"><i>${i.fora ? '' : ico('check')}</i></button><button data-a="plano-item" data-id="${esc(id)}" data-t="${t}" data-i="${esc(i.id)}"><span>${esc(i.nome)}${i.feito ? ` <small>${t === 'entra' ? 'recebido' : 'pago'}</small>` : ''}</span><b>${val(i.valor)}</b></button></div>`).join('') : `<p class="nota">${sub}</p>`}</div>`; }).join('')}
+      <button class="grande perigo" data-a="tirar-plano" data-id="${esc(id)}">${ico('trash-2')}Excluir plano</button>`, esc(p.nome));
+    folha.scrollTop = y;
+  }
+  function itemPlano(id, t, iid) {
+    const p = planoDe(id), i = p?.itens.find(x => x.id === iid); if (!p) return;
+    const ok = outro => { const n = { nome: $('#q-nome').value.trim(), valor: ler($('#q-valor').value), tipo: t };
+      if (!n.nome) return erro('Dê um nome.'); if (!n.valor) return erro('Coloque o valor.');
+      mudar(s => { const l = s.planos.find(x => x.id === id).itens, x = l.find(y => y.id === iid); if (x) Object.assign(x, n); else l.push({ id: D.id(), ...n }); });
+      outro ? itemPlano(id, t) : fichaPlano(id); };
+    form(i ? 'Editar' : SEC[t][0], `${campoTexto('q-nome', i?.nome, 'O que é', SEC[t][2])}${campoValor('q-valor', i?.valor, 'Valor')}`, i ? 'Salvar' : 'Adicionar', () => ok(false),
+      i ? `${i.orig || i.feito ? '' : `<button type="button" class="grande neutro" data-a="plano-feito" data-id="${esc(id)}" data-i="${esc(iid)}">${t === 'entra' ? 'Já recebi, lançar no saldo' : 'Já paguei, lançar no saldo'}</button>`}<button type="button" class="grande perigo" data-a="plano-tira" data-id="${esc(id)}" data-i="${esc(iid)}">${ico('trash-2')}Tirar do plano</button>` : '<button type="button" class="grande neutro" data-a="plano-mais">Salvar e adicionar outro</button>');
+    maisUm = () => ok(true); aoSoltar = () => fichaPlano(id);
+  }
+  let maisUm = null;
+  const noPlano = (d, fn) => { const y = folha.scrollTop; mudar(s => { const p = s.planos.find(x => x.id === d.id); if (p) fn(p, p.itens.find(i => i.id === d.i), s); }); fichaPlano(d.id, y); };
 
   /* acontecimentos */
   function novoEvento() {
@@ -666,6 +715,11 @@
     pular: d => { const f = achar('fixos', d.id); if (f) tirar(`${f.nome} fora deste mês`, s => D.pular(s, f, d.v)); },
     'pagar-fatura': d => { const c = cartaoDe(d.id), f = c && D.faturas(S, c).find(x => x.id === d.f); if (f?.falta) pronto(`Fatura ${c.nome} paga`, mudar(s => D.pagarFatura(s, f)), 'gasto'); },
     'opcoes-pagar': d => opcoesPagar(d.id, d.f), 'pagar-caixinha': d => pagarCaixinha(d.id, d.f), 'pagar-parte': d => pagarParte(d.id, d.f), conta: fichaConta, cartao: d => fichaCartao(d.id, d.f), 'cartao-form': d => formCartao(cartaoDe(d.id)), limite: d => formLimite(d.k), meta: d => fichaMeta(d.id), 'meta-form': d => formMeta(S.metas.find(m => m.id === d.id)), mover: d => mover(d.id, +d.s),
+    plano: d => fichaPlano(d.id), 'plano-novo': novoPlano, 'nome-plano': d => { $('#n-plano').value = d.k; }, 'plano-item': d => itemPlano(d.id, d.t, d.i), 'plano-mais': () => maisUm?.(),
+    'plano-liga': d => noPlano(d, (p, i) => { if (i.fora) delete i.fora; else i.fora = true; }), 'plano-tira': d => noPlano(d, p => { p.itens = p.itens.filter(i => i.id !== d.i); }),
+    'plano-sugere': d => { const x = sugestoes(planoDe(d.id)).find(y => y.orig === d.k); if (x) noPlano(d, p => p.itens.push({ id: D.id(), ...x })); },
+    'plano-feito': d => { noPlano(d, (p, i, s) => { i.feito = true; D.lancar(s, { tipo: i.tipo === 'entra' ? 'ganho' : 'gasto', valor: i.valor, desc: i.nome, cat: i.tipo === 'entra' ? 'extra' : i.tipo === 'divida' ? 'contas' : 'compras', data: D.hoje() }); }); avisarNaFolha('Lançado no saldo'); },
+    'tirar-plano': d => tirar('Plano excluído', s => { s.planos = s.planos.filter(p => p.id !== d.id); }),
     'evento-novo': novoEvento, 'evento-tipo': d => formEvento(null, d.t, d.k), evento: d => fichaEvento(d.id), 'evento-form': d => formEvento(S.eventos.find(e => e.id === d.id)), aconteceu: d => aconteceu(d.id),
     'tirar-evento': d => tirar('Acontecimento excluído', s => { s.eventos = s.eventos.filter(e => e.id !== d.id); }),
     guardar: () => S.metas.length ? abrir(`<ul class="linhas">${S.metas.map(m => { const cx = ehCaixinha(m.id); return `<li><button class="linha" data-a="mover" data-s="1" data-id="${esc(m.id)}"><span class="selo">${ico(cx ? 'credit-card' : 'target')}</span><span class="txt"><b>${cx ? 'Caixinha de crédito' : esc(m.nome)}</b><small>${cx ? 'Vira limite no cartão' : val(D.guardado(S, m)) + (m.alvo ? ` de ${val(m.alvo)}` : '')}</small></span>${seta()}</button></li>`; }).join('')}<li><button class="linha" data-a="meta-form"><span class="selo">${ico('plus')}</span><span class="txt"><b>Nova meta</b><small>Viagem, reserva de emergência...</small></span>${seta()}</button></li></ul>`, 'Guardar onde?') : formMeta(),
@@ -704,7 +758,7 @@
     'tira-item': d => { guardarBv(); bv[bv.passo === 2 ? 'ganhos' : 'fixos'].splice(d.i, 1); boasVindas(); guardarBv(); },
   };
   // Toque duplo rapido em botoes que mexem no dinheiro nao vale duas vezes: a lista anda e o segundo pegaria outra conta.
-  const LENTAS = /^(pagar|pagar-fatura|pular|excluir|tirar-|salvar-lanc|zerar|sem-saldo)/; let ultima = 0;
+  const LENTAS = /^(pagar|pagar-fatura|pular|excluir|tirar-|salvar-lanc|zerar|sem-saldo|plano-feito|plano-sugere)/; let ultima = 0;
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     if (LENTAS.test(b.dataset.a)) { if (e.timeStamp - ultima < 700 || ocupado) return; ultima = e.timeStamp; }

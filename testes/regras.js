@@ -104,6 +104,14 @@ const T = {
     a(!D.agenda(s, '2027-01-06', String, 20).some(x => /Claude vence/.test(x.titulo)));
     const x = c(s), y = c(s); D.processar(x, '2027-01-12'); D.processar(y, '2027-01-12'); a.equal(D.juntar(s, x, y).compras.length, 2);
   },
+  'plano: fecha ou nao fecha'() {
+    const i = (nome, tipo, valor, fora) => ({ id: nome, nome, tipo, valor, fora }), p = { id: 'p', nome: 'Ferias', itens: [i('ferias', 'entra', 100000), i('luz', 'divida', 30000), i('cartao', 'divida', 40000), i('tenis', 'quero', 20000), i('fone', 'quero', 5000)] };
+    let r = D.contaPlano(p); a.deepEqual([r.entra, r.dividas, r.quero, r.sobra], [100000, 70000, 25000, 5000]);
+    p.itens.push(i('jogo', 'quero', 10000)); r = D.contaPlano(p); a.deepEqual([r.sobra, r.cortar.map(x => x.nome)], [-5000, ['fone']]);
+    p.itens.find(x => x.nome === 'tenis').fora = true; a.equal(D.contaPlano(p).sobra, 15000);
+    p.itens[0].valor = 60000; r = D.contaPlano(p); a.deepEqual([r.cortar.map(x => x.nome), r.pagar.map(x => x.nome)], [['jogo', 'fone'], ['luz']]);
+    a(D.valido({ ...D.novo(), planos: [p] }));
+  },
   'copias invalidas'() {
     a(D.valido({ ...D.novo(), v: 1 })); a(!D.valido({ ...D.novo(), dia: 5.5 })); a(!D.valido({ ...D.novo(), autos: null }));
     a(!D.valido({ ...D.novo(), tx: [{ id: '"><img>', tipo: 'gasto', valor: 1, data: '2026-01-01', cat: 'x' }] }));

@@ -212,3 +212,15 @@ dialog:has(#parcelas:not(:empty)) .teclas button{height:44px}
 .movs{margin:14px 0 12px}.mov{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:baseline;width:100%;text-align:left;padding:12px 0;min-height:46px;border-top:1px solid var(--linha)}.mov:first-child{border-top:0}.mov time{color:var(--fraca);font-size:14px}.mov span{overflow-wrap:anywhere}.mov small{color:var(--fraca);font-size:14px}.mov b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}.mov.pago :is(span,b){color:var(--entra)}
 .pagar-fim{position:sticky;bottom:0;padding:10px 0;background:var(--folha);z-index:2}
 .junto{white-space:nowrap}
+
+/* planos */
+.plano b.mais{color:var(--entra)}.plano b.atras{font-weight:600}
+.placar{padding:16px}.placar strong{font-size:38px}
+.fatias{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#ffffff30;margin:12px 0 14px}.f1{background:var(--laranja)}.f2{background:#a9d3df}
+.tres{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:10px}.tres b{font-size:16px;font-weight:600;white-space:nowrap}.tres small i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.fala{font-size:17px;font-weight:500;line-height:1.4;margin:4px 0 8px;text-wrap:pretty}
+.sec{margin-top:16px}.sec>header{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.opcao{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;box-shadow:inset 0 1px var(--linha)}.opcao>button{min-height:50px;text-align:left}.opcao>button:last-child{display:flex;justify-content:space-between;gap:12px;align-items:center}.opcao span{overflow-wrap:anywhere}.opcao small{color:var(--entra);font-size:14px}.opcao b{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.opcao i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--botao);color:#fff}.opcao i .ico{width:16px;stroke-width:2.6}.opcao.fora i{background:none;box-shadow:inset 0 0 0 1.5px var(--off)}.opcao.fora>button:last-child{color:var(--fraca);text-decoration:line-through}
+/* sem barra de rolagem: em app ela nao aparece */
+html,body,dialog,.rola{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height:0}
