@@ -1,7 +1,7 @@
 // Fluxo completo no navegador: NODE_PATH=$(npm root -g) node testes/telas.js [pasta para as imagens]
 const { chromium, devices } = require('playwright'), a = require('assert'), http = require('http'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..'), O = process.argv[2], TIPO = { html: 'text/html', js: 'text/javascript', css: 'text/css', webmanifest: 'application/manifest+json', png: 'image/png', woff2: 'font/woff2' };
-const srv = http.createServer((q, s) => { let p = decodeURI(q.url.split('?')[0]).replace(/^\/capi\//, '/'); if (p === '/') p = '/index.html'; fs.readFile(path.join(R, p), (e, d) => { s.writeHead(e ? 404 : 200, { 'Content-Type': TIPO[p.split('.').pop()] || 'text/plain' }); s.end(d); }); });
+const srv = http.createServer((q, s) => { let p = decodeURI(q.url.split('?')[0]).replace(/^\/capi\//, '/'); if (p === '/') p = '/index.html'; if (p === '/config.js') { s.writeHead(200, { 'Content-Type': 'text/javascript' }); return s.end("const CAPI_BANCO={url:'',chave:''}"); } fs.readFile(path.join(R, p), (e, d) => { s.writeHead(e ? 404 : 200, { 'Content-Type': TIPO[p.split('.').pop()] || 'text/plain' }); s.end(d); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const U = `http://localhost:${srv.address().port}/capi/`, b = await chromium.launch(), er = [];
   const { defaultBrowserType, ...iph } = devices['iPhone 15'];

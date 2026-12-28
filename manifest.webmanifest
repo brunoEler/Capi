@@ -3,7 +3,7 @@
   "short_name": "Capi",
   "description": "Veja quanto do salário ainda tem até o próximo pagamento.",
   "lang": "pt-BR",
-  "id": "/capi/",
+  "id": "/Capi/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

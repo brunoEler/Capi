@@ -10,7 +10,7 @@
 
   async function pede(cam, o = {}, token) {
     let r; const ab = new AbortController(), t = setTimeout(() => ab.abort(), 15000);
-    try { r = await fetch(url.replace(/\/$/, '') + cam, { ...o, signal: ab.signal, headers: { apikey: chave, Authorization: 'Bearer ' + (token || chave), 'Content-Type': 'application/json', ...o.headers } }); } catch { throw new Falha('rede'); } finally { clearTimeout(t); }
+    try { r = await fetch(url.replace(/\/$/, '') + cam, { ...o, signal: ab.signal, headers: { apikey: chave, ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Content-Type': 'application/json', ...o.headers } }); } catch { throw new Falha('rede'); } finally { clearTimeout(t); }
     const c = await r.json().catch(() => null);
     if (!r.ok) throw new Falha(r.status === 401 || r.status === 403 ? 'acesso' : r.status === 429 ? 'muitas' : r.status >= 500 ? 'rede' : 'recusou', c?.error_code || c?.code || c?.msg);
     return c;
