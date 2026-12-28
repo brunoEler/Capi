@@ -1,6 +1,6 @@
 // Regras do dinheiro. Sem tela aqui: tudo em centavos (inteiros) e datas "AAAA-MM-DD" locais.
 const Dados = (() => {
-  const CHAVE = 'pingo:v1';
+  const CHAVE = 'capi:v1', ANTIGA = 'pingo:v1'; // o app ja se chamou Pingo
   const p2 = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   const data = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
@@ -34,13 +34,13 @@ const Dados = (() => {
   });
 
   function carregar() {
-    try { const s = JSON.parse(localStorage.getItem(CHAVE)); return valido(s) ? { ...novo(), ...s } : null; }
+    try { const s = JSON.parse(localStorage.getItem(CHAVE) || localStorage.getItem(ANTIGA)); return valido(s) ? { ...novo(), ...s } : null; }
     catch { return null; }
   }
   function salvar(s) {
     try { localStorage.setItem(CHAVE, JSON.stringify(s)); return true; } catch { return false; }
   }
-  const apagar = () => { try { localStorage.removeItem(CHAVE); } catch {} };
+  const apagar = () => { try { localStorage.removeItem(CHAVE); localStorage.removeItem(ANTIGA); } catch {} };
 
   const cent = n => Number.isSafeInteger(n) && n >= 0;
   const ehData = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && iso(data(d)) === d;

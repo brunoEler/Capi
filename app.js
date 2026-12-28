@@ -28,7 +28,7 @@
     return `${curta(c.ini)} a ${curta(vespera(c.fim))}`;
   }
 
-  let S = D.carregar(), aba = 'inicio', falaTimer, avisoTimer, semSalvar = false;
+  let S = D.carregar(), aba = 'inicio', avisoTimer, semSalvar = false;
   const hist = { ciclo: null, q: '', tipo: 'tudo', cat: null };
   const salvar = () => { if (!D.salvar(S) && !semSalvar) { semSalvar = true; avisar('Este navegador não deixou salvar os dados'); } };
   const val = c => S.oculto ? 'R$ ••••' : brl(c);
@@ -46,25 +46,9 @@
 
   /* ---------- inicio ---------- */
   function humor(r) {
-    const h = new Date().getHours();
-    if (r.saldo < 0 || (r.saldo === 0 && r.base > 0)) return 'seco';
-    if (h < 6) return 'dormindo';
-    if (!r.base) return 'tranquilo';
-    return r.nivel > .85 ? 'rico' : r.nivel > .5 ? 'feliz' : r.nivel > .28 ? 'tranquilo' : r.nivel > .1 ? 'preocupado' : 'apertado';
-  }
-  const sorteia = l => l[Math.floor(Math.random() * l.length)];
-  function fala(r) {
-    const h = humor(r), d = r.faltam === 1 ? '1 dia' : `${r.faltam} dias`;
-    if (h !== 'seco' && r.livre < 0) return 'Tem conta pra pagar maior que o saldo. Fica de olho!';
-    return sorteia({
-      rico: ['Copo cheio! Que vista boa.', 'Tô de óculos porque tá brilhando.'],
-      feliz: ['Tá indo bem, a água tá boa.', `Faltam ${d} e ainda tem bastante.`],
-      tranquilo: r.base ? ['Seguimos boiando, sem pressa.', `Dá pra chegar. Faltam ${d}.`] : ['Me conta quanto entrou pra encher o copo!'],
-      preocupado: ['Tá baixando… vamos com calma?', `Ainda faltam ${d}. Segura um pouco.`],
-      apertado: ['Tô quase encostando no fundo!', `Só o essencial por ${d}, tá?`],
-      seco: ['Secou. Logo o copo enche de novo.', 'Acabou a água… respira, a gente se ajeita.'],
-      dormindo: ['Zzz… sonhando com o salário.'],
-    }[h]);
+    if (r.saldo <= 0 && (r.base || r.saldo)) return 'dormindo';
+    if (new Date().getHours() < 6) return 'dormindo';
+    return !r.base || r.nivel > .35 ? 'calma' : r.nivel > .1 ? 'atenta' : 'baixa';
   }
   const onda = c => `<svg class="onda ${c}" viewBox="0 0 800 18" preserveAspectRatio="none"><path d="M0 9Q50 -5 100 9T200 9T300 9T400 9T500 9T600 9T700 9T800 9V18H0Z"/></svg>`;
   const linhaTx = t => `<li><button class="linha" data-a="editar" data-id="${esc(t.id)}"><span class="selo ${t.tipo === 'ganho' ? 'sol' : ''}">${ico(cat(t.cat).i)}</span>
@@ -74,46 +58,44 @@
 
   function telaInicio(r) {
     app.innerHTML = `<section class="tela tela-inicio">
-      <div class="tanque">
-        <div class="oi"><p>Olá, ${esc(S.nome || 'você')}</p><button class="redondo" data-a="olho"></button></div>
-        <div class="saldo"><small>Saldo de agora</small><strong id="saldo"></strong></div>
-        <div class="copo"><div class="nivel" style="--n:0">
-          ${onda('tras')}
-          <div class="flut"><button data-a="cocega" aria-label="Fazer cócega no Pingo">${pingoSVG(humor(r), 'boia')}</button></div>
-          <div class="balao" aria-live="polite"></div>
-          ${onda('')}<div class="corpo-agua">${[[12, 9, 0], [30, 6, 2.1], [48, 11, 3.4], [66, 7, 1.2], [84, 9, 2.8]].map(([x, t, a]) => `<i class="bolha" style="left:${x}%;width:${t}px;height:${t}px;bottom:300px;animation-delay:${a}s"></i>`).join('')}</div>
-          <p class="regua"></p>
-        </div></div>
+      <div class="painel">
+        <div class="oi"><p>${esc(S.nome || 'Início')}</p><button class="redondo" data-a="olho"></button></div>
+        <div class="saldo"><small>Saldo</small><strong id="saldo"></strong><div id="ritmo"></div></div>
+        <div class="tanque"><div class="nivel" style="--n:0">
+          ${onda('tras')}<div class="flut"><button data-a="toque" aria-label="Capi">${capiSVG(humor(r))}</button></div>
+          ${onda('')}<div class="corpo-agua"></div><p class="regua"></p></div>
+          <div class="ideal"><span>Ideal para hoje</span></div></div>
       </div>
       <div class="miolo">
         <div class="dois"><button class="grande gasto" data-a="novo" data-tipo="gasto">${ico('minus')}Gasto</button><button class="grande ganho" data-a="novo" data-tipo="ganho">${ico('plus')}Ganho</button></div>
         <div id="baixo"></div>
       </div></section>`;
-    falar(fala(r));
     mostrado = 0;
     atualizarInicio(r, true);
   }
 
   function atualizarInicio(r, primeira) {
-    const p = $('.tanque .pingo'), olho = $('[data-a=olho]');
-    p.dataset.humor = humor(r);
+    const p = $('.tanque .capi'), idl = $('.ideal'), alvo = r.faltam / D.dias(r.c.ini, r.c.fim), olho = $('[data-a=olho]');
+    p.dataset.humor = humor(r); p.classList.toggle('seca', r.saldo <= 0);
     olho.innerHTML = ico(S.oculto ? 'eye-off' : 'eye'); olho.setAttribute('aria-label', S.oculto ? 'Mostrar valores' : 'Esconder valores');
     const sobe = () => $('.nivel')?.style.setProperty('--n', r.nivel.toFixed(3));
     primeira ? requestAnimationFrame(() => requestAnimationFrame(sobe)) : sobe();
     contar(r.saldo);
-    $('.regua').textContent = r.base ? `${Math.round(r.nivel * 100)}% do que entrou` : '';
+    $('.regua').innerHTML = `<b>${Math.round(r.nivel * 100)}%</b> do que entrou`; $('.regua').hidden = r.nivel < .16;
+    idl.hidden = !r.base; idl.style.setProperty('--n', alvo.toFixed(3)); idl.classList.toggle('dentro', alvo < r.nivel - .01);
+    $('span', idl).hidden = alvo < r.nivel ? r.nivel - alvo < .24 : alvo - r.nivel < .05; idl.hidden ||= Math.abs(alvo - r.nivel) < .05;
     const ult = ordem(S.tx).slice(0, 5), abertas = r.contas.filter(x => !x.paga), quando = curta(r.c.fim);
+    $('#ritmo').innerHTML = r.livre >= 0
+      ? `<p><b>${val(r.porDia)}</b> por dia até ${quando}</p>${r.pendente ? `<p>${val(r.pendente)} reservados para contas</p>` : ''}`
+      : `<p>Faltam <b>${val(-r.livre)}</b> para fechar o mês</p><p>Contando as contas em aberto</p>`;
     $('#baixo').innerHTML = `
-      <div class="pordia">${r.livre >= 0
-        ? `<span>Pode gastar por dia</span><b>${val(r.porDia)}</b><span>até ${quando}${r.pendente ? `, já guardando ${val(r.pendente)} das contas` : ', quando cai o próximo'}</span>`
-        : `<span>Falta para fechar o mês</span><b>${val(-r.livre)}</b><span>até ${quando}, contando as contas em aberto</span>`}</div>
       ${S.fixos.length ? `<div class="bloco"><header><h2>Contas do mês</h2><button class="liga" data-a="fixos">Editar</button></header>
         <ul class="linhas">${[...abertas, ...r.contas.filter(x => x.paga)].map(x => `<li class="linha ${x.paga ? 'feito' : ''}"><span class="selo">${ico(x.paga ? 'check' : cat(x.f.cat).i)}</span>
           <span class="txt"><b>${esc(x.f.nome)}</b><small>${val(x.f.valor)}, ${x.paga ? 'paga' : x.venc < D.hoje() ? `venceu ${curta(x.venc)}` : `vence ${diaNome(x.venc).toLowerCase()}`}</small></span>
           ${x.paga ? '' : `<button class="pagar" data-a="pagar" data-id="${esc(x.f.id)}" data-v="${x.venc}">Pagar</button>`}</li>`).join('') || '<li class="nota">Nenhuma conta vence neste mês.</li>'}</ul></div>`
         : `<div class="bloco"><header><h2>Contas do mês</h2></header><button class="linha" data-a="fixo"><span class="selo">${ico('plus')}</span><span class="txt"><b>Adicionar conta fixa</b><small>Aluguel, internet, assinaturas</small></span></button></div>`}
       <div class="bloco"><header><h2>Últimas</h2>${S.tx.length > 5 ? '<button class="liga" data-a="aba" data-aba="historico">Ver tudo</button>' : ''}</header>
-        ${ult.length ? `<ul class="linhas">${ult.map(linhaTx).join('')}</ul>` : `<div class="vazio">Nada por aqui ainda. Toque em Gasto ou Ganho para começar.</div>`}</div>`;
+        ${ult.length ? `<ul class="linhas">${ult.map(linhaTx).join('')}</ul>` : `<div class="vazio">Nenhum lançamento ainda.</div>`}</div>`;
   }
 
   let mostrado = 0, contaId = 0;
@@ -130,24 +112,11 @@
     })(t0);
     setTimeout(() => { if (eu === contaId && el.isConnected) poe(alvo); }, 1000);
   }
-  function falar(txt, ms = 5200) {
-    const b = $('.balao'); if (!b) return;
-    clearTimeout(falaTimer);
-    const p = document.createElement('p'); p.textContent = txt; b.replaceChildren(p);
-    falaTimer = setTimeout(() => b.replaceChildren(), ms);
-  }
-  function reagir(tipo, txt) {
-    const p = $('.tanque .pingo'); if (!p) return;
-    p.classList.remove('r-ganho', 'r-gasto', 'r-cocega', 'r-tchau'); void p.getBoundingClientRect();
+  function reagir(tipo) {
+    const p = $('.tanque .capi'); if (!p) return;
+    p.classList.remove('r-ganho', 'r-gasto', 'r-toque'); void p.getBoundingClientRect();
     p.classList.add('r-' + tipo);
-    clearTimeout(p.fim); p.fim = setTimeout(() => p.classList.remove('r-' + tipo), { ganho: 1700, gasto: 1300, cocega: 1300, tchau: 2200 }[tipo]);
-    if (txt) falar(txt);
-    const tq = $('.tanque'), n = { ganho: 12, gasto: 1 }[tipo] || 0;
-    for (let i = 0; i < n; i++) {
-      const m = document.createElement('i'); m.className = 'moeda' + (tipo === 'gasto' ? ' sai' : '');
-      if (tipo === 'ganho') { m.style.left = 6 + Math.random() * 84 + '%'; m.style.animationDelay = i * 60 + 'ms'; }
-      tq.append(m); setTimeout(() => m.remove(), 1900);
-    }
+    clearTimeout(p.fim); p.fim = setTimeout(() => p.classList.remove('r-' + tipo), 950);
   }
 
   /* ---------- historico ---------- */
@@ -178,7 +147,7 @@
     const l = ordem(todos.filter(t => (hist.tipo === 'tudo' || t.tipo === hist.tipo) && (!hist.cat || (t.cat === hist.cat && t.tipo === 'gasto')) && (!q || semAcento(t.desc + ' ' + cat(t.cat).n).includes(q))));
     const g = new Map(); l.forEach(t => g.set(t.data, [...(g.get(t.data) || []), t]));
     $('#lista').innerHTML = [...g].map(([d, ts]) => { const s = D.soma(ts, 'gasto'); return `<p class="diah"><span>${diaNome(d)}</span><span>${s ? '− ' + val(s) : ''}</span></p><ul class="linhas">${ts.map(linhaTx).join('')}</ul>`; }).join('')
-      || `<div class="vazio">${pingoSVG(q || hist.cat ? 'preocupado' : 'dormindo')}${q || hist.cat || hist.tipo !== 'tudo' ? 'Não achei nada com esse filtro.' : 'Nenhum lançamento neste mês.'}</div>`;
+      || `<div class="vazio">${q || hist.cat || hist.tipo !== 'tudo' ? 'Nada encontrado com esse filtro.' : 'Nenhum lançamento neste mês.'}</div>`;
   }
 
   /* ---------- conta ---------- */
@@ -187,7 +156,7 @@
   const chave = (a, i, t, sub, on) => `<li><button class="linha" role="switch" aria-checked="${on}" data-a="${a}"><span class="selo">${ico(i)}</span><span class="txt"><b>${t}</b><small>${sub}</small></span><span class="troca"></span></button></li>`;
   function telaConta(r) {
     const tf = S.fixos.reduce((n, f) => n + f.valor, 0);
-    app.innerHTML = `<section class="tela"><div class="miolo"><div class="cab"><div class="perfil">${pingoSVG(humor(r))}<div><h1>${esc(S.nome || 'Sua conta')}</h1><p>Com o Pingo desde ${curta(S.criado)}</p></div></div></div>
+    app.innerHTML = `<section class="tela"><div class="miolo"><div class="cab"><h1>${esc(S.nome || 'Conta')}</h1></div>
       <div class="bloco" style="margin-top:8px"><header><h2>Seu dinheiro</h2></header><ul class="linhas">
         ${ajuste('salario', 'wallet', 'Salário', S.salario ? `${val(S.salario)}, todo dia ${S.dia}` : 'Não definido')}
         ${ajuste('fixos', 'repeat', 'Contas fixas', S.fixos.length ? `${S.fixos.length} ${S.fixos.length === 1 ? 'conta' : 'contas'}, ${val(tf)} por mês` : 'Nenhuma ainda')}
@@ -201,19 +170,19 @@
         ${ajuste('exportar', 'download', 'Guardar uma cópia', 'Salva um arquivo com tudo')}
         ${ajuste('importar', 'upload', 'Trazer de uma cópia', 'Substitui o que está aqui')}
         ${ajuste('apagar', 'trash-2', 'Apagar tudo', 'Volta ao começo')}</ul></div>
-      <div class="rodape">${marca}Versão 1.0</div><input type="file" id="arquivo" accept=".json,application/json" hidden></div></section>`;
+      <div class="rodape">${marca}Versão 2.0</div><input type="file" id="arquivo" accept=".json,application/json" hidden></div></section>`;
   }
 
   /* ---------- pintura geral ---------- */
-  function pintar(tipo, txt) {
+  function pintar(tipo) {
     if (!S) return boasVindas();
     const r = D.resumo(S);
     abas.hidden = false;
-    abas.innerHTML = `<div class="pilula">${[['inicio', 'Início', 'house'], ['historico', 'Histórico', 'receipt-text'], ['conta', 'Conta', 'user']].map(([k, n, i]) => `<button data-a="aba" data-aba="${k}" ${aba === k ? 'aria-current="page"' : ''}>${ico(i)}${n}</button>`).join('')}</div><button class="fab" data-a="novo" data-tipo="gasto" aria-label="Novo lançamento">${ico('plus')}</button>`;
+    abas.innerHTML = `${[['inicio', 'Início', 'house'], ['historico', 'Histórico', 'receipt-text'], ['conta', 'Conta', 'user']].map(([k, n, i]) => `<button data-a="aba" data-aba="${k}" ${aba === k ? 'aria-current="page"' : ''}>${ico(i)}${n}</button>`).join('')}<button class="fab" data-a="novo" data-tipo="gasto" aria-label="Novo lançamento">${ico('plus')}</button>`;
     if (aba === 'inicio') $('.tela-inicio') ? atualizarInicio(r) : telaInicio(r);
     else if (aba === 'historico') telaHistorico();
     else telaConta(r);
-    if (tipo && aba === 'inicio') reagir(tipo, txt);
+    if (tipo && aba === 'inicio') reagir(tipo);
   }
   function irPara(k) { if (k === aba) return scrollTo({ top: 0, behavior: 'smooth' }); aba = k; hist.ciclo = null; hist.cat = null; hist.q = ''; hist.tipo = 'tudo'; pintar(); scrollTo(0, 0); }
 
@@ -267,7 +236,6 @@
     const v = k === 'x' ? Math.floor(lanc.valor / 10) : lanc.valor * 10 ** k.length + Number(k);
     if (v <= MAX) lanc.valor = v;
     pintarLanc();
-    const e = $('.visor'); e.classList.remove('pulsa'); void e.offsetWidth; e.classList.add('pulsa');
   }
   function salvarLanc() {
     if (!lanc?.valor) return;
@@ -279,7 +247,7 @@
     const nome = t.desc || cat(t.cat).n;
     fechar(() => {
       if (novo && aba === 'conta') irPara('inicio');
-      pintar(novo ? t.tipo : null, t.tipo === 'gasto' ? sorteia([`Lá se foi ${nome}…`, `Anotado: ${nome}.`, 'Ui, senti a água baixar.']) : sorteia(['Choveu dinheiro!', 'Oba, a água subiu!', 'Mais fundo pra nadar!']));
+      pintar(novo ? t.tipo : null);
       avisar(novo ? `${t.tipo === 'gasto' ? 'Gasto' : 'Ganho'} de ${brl(t.valor)}` : 'Alteração salva', desfaz);
     });
   }
@@ -295,7 +263,7 @@
     abrir(`<form class="pilha">${corpo}<button class="grande ok">${botao}</button>${extra}</form>`, titulo);
   }
   function listaFixos() {
-    abrir(`${S.fixos.length ? `<ul class="linhas">${[...S.fixos].sort((a, b) => a.dia - b.dia).map(f => `<li><button class="linha" data-a="fixo" data-id="${esc(f.id)}"><span class="selo">${ico(cat(f.cat).i)}</span><span class="txt"><b>${esc(f.nome)}</b><small>Dia ${f.dia}, ${f.auto ? 'desconta sozinho' : 'você marca'}</small></span><span class="val">${val(f.valor)}</span></button></li>`).join('')}</ul>` : `<div class="vazio">${pingoSVG('tranquilo')}Aluguel, internet, assinaturas: o que se repete todo mês.</div>`}
+    abrir(`${S.fixos.length ? `<ul class="linhas">${[...S.fixos].sort((a, b) => a.dia - b.dia).map(f => `<li><button class="linha" data-a="fixo" data-id="${esc(f.id)}"><span class="selo">${ico(cat(f.cat).i)}</span><span class="txt"><b>${esc(f.nome)}</b><small>Dia ${f.dia}, ${f.auto ? 'desconta sozinho' : 'você marca'}</small></span><span class="val">${val(f.valor)}</span></button></li>`).join('')}</ul>` : `<div class="vazio">Aluguel, internet, assinaturas: o que se repete todo mês.</div>`}
       <button class="grande ok" data-a="fixo" style="margin-top:14px">${ico('plus')}Nova conta fixa</button>`, 'Contas fixas');
   }
   function formFixo(f) {
@@ -309,18 +277,18 @@
         const desfaz = foto();
         if (f) D.mudarFixo(S, f, n); else S.fixos.push({ id: D.id(), desde: D.cicloDe(D.hoje(), S.dia).ini, ...n });
         const feito = D.processar(S); salvar();
-        fechar(() => { pintar(feito.contas.length ? 'gasto' : null, `${n.nome} já descontada.`); avisar(feito.contas.length ? `${n.nome} salva e já descontada` : `${n.nome} salva`, desfaz); });
+        fechar(() => { pintar(feito.contas.length ? 'gasto' : null); avisar(feito.contas.length ? `${n.nome} salva e já descontada` : `${n.nome} salva`, desfaz); });
       }, f ? `<button type="button" class="grande perigo" data-a="tirar-fixo" data-id="${esc(f.id)}">${ico('trash-2')}Excluir conta fixa</button>` : '');
   }
   function guiaInstalar() {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (convite && !ios) { convite.prompt(); convite = null; return; }
-    abrir(`<ul class="passos">${(ios ? [['share', 'Toque em Compartilhar', 'No Safari. No iOS 26 pode estar dentro dos três pontinhos.'], ['square-plus', 'Adicionar à Tela de Início', 'Role a lista até achar. Deixe “Abrir como app web” ligado.'], ['check', 'Toque em Adicionar', 'Pronto: abra o Pingo pelo ícone novo.']]
-      : [['ellipsis', 'Abra o menu do navegador', 'No iPhone, use o Safari.'], ['square-plus', 'Instalar ou Adicionar à tela inicial', 'O nome muda um pouco em cada navegador.'], ['check', 'Confirme', 'O Pingo ganha um ícone próprio.']]).map(([i, t, s]) => `<li><span class="selo">${ico(i)}</span><span><b>${t}</b><br><span class="nota">${s}</span></span></li>`).join('')}</ul>
+    abrir(`<ul class="passos">${(ios ? [['share', 'Toque em Compartilhar', 'No Safari. No iOS 26 pode estar dentro dos três pontinhos.'], ['square-plus', 'Adicionar à Tela de Início', 'Role a lista até achar. Deixe “Abrir como app web” ligado.'], ['check', 'Toque em Adicionar', 'Pronto: abra a Capi pelo ícone novo.']]
+      : [['ellipsis', 'Abra o menu do navegador', 'No iPhone, use o Safari.'], ['square-plus', 'Instalar ou Adicionar à tela inicial', 'O nome muda um pouco em cada navegador.'], ['check', 'Confirme', 'A Capi ganha um ícone próprio.']]).map(([i, t, s]) => `<li><span class="selo">${ico(i)}</span><span><b>${t}</b><br><span class="nota">${s}</span></span></li>`).join('')}</ul>
       ${S ? '<p class="nota">O app instalado começa vazio. Para levar o que já lançou, guarde uma cópia aqui e traga ela no app.</p>' : ''}<button class="grande ok" data-a="fechar" style="margin-top:14px">Entendi</button>`, 'Instalar no celular');
   }
   async function exportar() {
-    const txt = JSON.stringify(S), nome = `pingo-${D.hoje()}.json`, arq = new File([txt], nome, { type: 'application/json' });
+    const txt = JSON.stringify(S), nome = `capi-${D.hoje()}.json`, arq = new File([txt], nome, { type: 'application/json' });
     if (navigator.canShare?.({ files: [arq] })) {
       try { await navigator.share({ files: [arq], title: nome }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -329,8 +297,8 @@
   }
   async function importar(arq) {
     let s; try { s = JSON.parse(await arq.text()); } catch {}
-    if (!D.valido(s)) return avisar('Esse arquivo não é uma cópia do Pingo');
-    form('Trazer esta cópia?', `<p>São ${s.tx.length} lançamentos de ${esc(s.nome || 'alguém')}. O que está aqui agora será substituído.</p>`, 'Substituir', () => {
+    if (!D.valido(s)) return avisar('Esse arquivo não é uma cópia da Capi');
+    form('Trazer esta cópia?', `<p>São ${s.tx.length} lançamentos ${s.nome ? 'de ' + esc(s.nome) : ''}. O que está aqui agora será substituído.</p>`, 'Substituir', () => {
       const desfaz = foto(); S = { ...D.novo(), ...s }; D.processar(S); salvar(); fechar(() => { pintar(); avisar('Cópia restaurada', desfaz); });
     });
   }
@@ -346,17 +314,16 @@
   function boasVindas() {
     abas.hidden = true;
     const p = bv.passo, corpo = [
-      () => `<div class="palco">${pingoSVG('feliz', 'r-tchau')}</div>${marca}<div><h1>Oi! Eu sou o Pingo.</h1><p>Eu boio no seu salário. Você gasta, a água baixa. Entrou dinheiro, ela sobe.</p></div>
-        <button class="grande ok">Começar</button>${instalado() ? '' : `<button type="button" class="grande neutro" data-a="instalar">${ico('smartphone')}Instalar antes no celular</button>`}`,
-      () => `<div class="palco">${pingoSVG('tranquilo')}</div><h1>Como te chamo?</h1><label class="campo"><span>Seu nome</span><input id="b-nome" maxlength="30" autocomplete="given-name" enterkeyhint="next" value="${esc(bv.nome)}"></label><button class="grande ok">Continuar</button>`,
-      () => `<div class="palco">${pingoSVG('rico')}</div><div><h1>Quanto cai na sua conta por mês?</h1><p>O valor líquido, já com os descontos.</p></div><div class="campos">${campoValor('b-sal', bv.salario, 'Salário')}${campoDia('b-dia', bv.dia, 'Cai no dia').replace('<select', '<select style="height:60px"')}</div><p class="erro" role="alert"></p><button class="grande ok">Continuar</button><button type="button" class="grande neutro" data-a="sem-salario">Não tenho valor fixo</button>`,
-      () => `<div class="palco curto">${pingoSVG('preocupado')}</div><div><h1>O que sai todo mês?</h1><p>Toque para adicionar. Eu desconto no dia do vencimento, e as que já venceram neste mês saem agora.</p></div><div class="fichas sug" style="margin:0">${SUG.map(([n], i) => `<button type="button" class="ficha" data-a="sug" data-i="${i}">${ico('plus')}${n}</button>`).join('')}</div>
+      () => `${marca}<div class="cena"><div class="nivel">${onda('tras')}<div class="flut">${capiSVG('calma')}</div>${onda('')}<div class="corpo-agua"></div></div></div>
+        <div><h1>Saiba quanto ainda tem até o próximo salário</h1><p>Cada gasto baixa o nível. Cada ganho sobe.</p></div>
+        <div class="fim"><button class="grande ok">Começar</button>${instalado() ? '' : `<button type="button" class="grande neutro" data-a="instalar">Instalar no celular primeiro</button>`}</div>`,
+      () => `<h1>Como você se chama?</h1><label class="campo"><span>Nome</span><input id="b-nome" maxlength="30" autocomplete="given-name" enterkeyhint="next" value="${esc(bv.nome)}"></label><div class="fim"><button class="grande ok">Continuar</button></div>`,
+      () => `<div><h1>Quanto você recebe por mês?</h1><p>O valor líquido, que cai na conta.</p></div><div class="campos">${campoValor('b-sal', bv.salario, 'Salário')}${campoDia('b-dia', bv.dia, 'Cai no dia').replace('<select', '<select style="height:60px"')}</div><p class="erro" role="alert"></p><div class="fim"><button class="grande ok">Continuar</button><button type="button" class="grande neutro" data-a="sem-salario">Não tenho valor fixo</button></div>`,
+      () => `<div><h1>Quais contas se repetem todo mês?</h1><p>Cada uma sai do saldo no dia do vencimento. As que já venceram neste mês saem agora.</p></div><div class="fichas" style="margin:0">${SUG.map(([n], i) => `<button type="button" class="ficha" data-a="sug" data-i="${i}">${n}</button>`).join('')}</div>
         <div class="lista">${bv.fixos.map((f, i) => `<div class="item"><input class="i-nome" aria-label="Nome" maxlength="40" placeholder="Nome" value="${esc(f.nome)}"><input class="i-valor dinheiro" aria-label="Valor" inputmode="numeric" placeholder="R$ 0,00" value="${f.valor ? brl(f.valor) : ''}"><select class="i-dia" aria-label="Dia do vencimento">${opDias(f.dia).replace(/>(\d+)</g, '>dia $1<')}</select><button type="button" data-a="tira-item" data-i="${i}" aria-label="Tirar">${ico('x')}</button></div>`).join('')}</div><p class="erro" role="alert"></p>
-        <button class="grande ok">${bv.fixos.length ? 'Encher o copo' : 'Pular por enquanto'}</button>`,
+        <div class="fim"><button class="grande ok">${bv.fixos.length ? 'Concluir' : 'Pular por enquanto'}</button></div>`,
     ][p]();
-    if (!$('.bv')) app.innerHTML = `<section class="bv"><div class="mar">${onda('tras')}${onda('')}<div class="corpo-agua"></div></div><form></form></section>`;
-    $('.bv .mar').style.setProperty('--alt', [26, 32, 36, 90][p] + '%'); $('.bv').style.setProperty('--alt', [26, 32, 36, 90][p] + '%');
-    $('.bv form').innerHTML = (p ? `<button type="button" class="redondo volta" data-a="bv-volta" aria-label="Voltar">${ico('chevron-left')}</button>` : '') + corpo;
+    app.innerHTML = `<section class="bv"><form>${p ? `<div class="anda"><button type="button" class="redondo" data-a="bv-volta" aria-label="Voltar">${ico('chevron-left')}</button><i style="--p:${p / 3 * 100}%"></i></div>` : ''}${corpo}</form></section>`;
   }
   function avancarBv() {
     guardarBv();
@@ -368,7 +335,7 @@
       const desde = D.cicloDe(D.hoje(), S.dia).ini;
       S.fixos = cheios.map(f => ({ id: D.id(), desde, auto: true, ...f }));
       D.processar(S); salvar(); navigator.storage?.persist?.().catch(() => {});
-      scrollTo(0, 0); return pintar('ganho', `Prontinho${S.nome ? ', ' + S.nome : ''}! Bora nadar?`);
+      scrollTo(0, 0); return pintar('ganho');
     }
     bv.passo++; boasVindas();
   }
@@ -377,9 +344,9 @@
   const acoes = {
     aba: d => irPara(d.aba), novo: d => abrirLanc(d.tipo), fechar: () => fechar(),
     olho: () => { S.oculto = !S.oculto; salvar(); pintar(); },
-    cocega: () => reagir('cocega', sorteia(['Hihi, faz cócega!', 'Ei! Olha a onda.', 'Glub glub!', fala(D.resumo(S))])),
+    toque: () => reagir('toque'),
     editar: d => { const t = S.tx.find(t => t.id === d.id); if (t) abrirLanc(t.tipo, t); },
-    pagar: d => { const f = S.fixos.find(f => f.id === d.id), desfaz = foto(); D.pagar(S, f, d.v, D.hoje()); salvar(); pintar('gasto', `${f.nome} paga. Menos uma!`); avisar(`${f.nome} paga`, desfaz); },
+    pagar: d => { const f = S.fixos.find(f => f.id === d.id), desfaz = foto(); D.pagar(S, f, d.v, D.hoje()); salvar(); pintar('gasto'); avisar(`${f.nome} paga`, desfaz); },
     tipo: d => { if (lanc.tipo === d.k) return; lanc.tipo = d.k; lanc.cat = CATS[d.k][0][0]; pintarLanc(true); },
     lcat: d => { lanc.cat = d.k; pintarLanc(); }, tecla: d => tecla(d.k), 'salvar-lanc': salvarLanc,
     excluir: () => { const id = lanc.id, desfaz = foto(); S.tx = S.tx.filter(t => t.id !== id); salvar(); fechar(() => { pintar(); avisar('Lançamento excluído', desfaz); }); },
@@ -394,8 +361,8 @@
       const desfaz = foto(), v = lerValor($('#s-valor')); D.mudarDia(S, +$('#s-dia').value); if (v !== S.salario) D.mudarSalario(S, v); D.processar(S); salvar(); fechar(() => { pintar(); avisar('Salário atualizado', desfaz); });
     }),
     nome: () => form('Seu nome', `<label class="campo"><span>Nome</span><input id="n-nome" maxlength="30" value="${esc(S.nome)}"></label>`, 'Salvar', () => { S.nome = $('#n-nome').value.trim(); salvar(); fechar(pintar0); }),
-    acerto: () => { const s = D.resumo(S).saldo; form('Acertar saldo', `<p class="nota">Digite quanto tem no banco agora. Eu lanço a diferença.</p>${campoValor('a-valor', Math.max(0, s), 'Saldo de verdade')}`, 'Acertar', () => { const desfaz = foto(), dif = D.acertar(S, lerValor($('#a-valor'))); salvar(); fechar(() => { pintar(); avisar(dif ? `Saldo acertado (${dif > 0 ? '+' : '−'} ${brl(Math.abs(dif))})` : 'Já estava certo', dif ? desfaz : null); }); }); },
-    apagar: () => form('Apagar tudo?', `<div class="vazio" style="padding:0">${pingoSVG('seco')}</div><p>Salário, contas e ${S.tx.length} lançamentos somem deste aparelho. Não dá para desfazer.</p>`, 'Manter meus dados', () => fechar(), `<button type="button" class="grande perigo" data-a="apagar-mesmo">Apagar tudo</button>`),
+    acerto: () => { const s = D.resumo(S).saldo; form('Acertar saldo', `<p class="nota">Digite quanto tem no banco agora. A diferença entra como um lançamento.</p>${campoValor('a-valor', Math.max(0, s), 'Saldo de verdade')}`, 'Acertar', () => { const desfaz = foto(), dif = D.acertar(S, lerValor($('#a-valor'))); salvar(); fechar(() => { pintar(); avisar(dif ? `Saldo acertado (${dif > 0 ? '+' : '−'} ${brl(Math.abs(dif))})` : 'Já estava certo', dif ? desfaz : null); }); }); },
+    apagar: () => form('Apagar tudo?', `<p>Salário, contas e ${S.tx.length} lançamentos somem deste aparelho. Não dá para desfazer.</p>`, 'Manter meus dados', () => fechar(), `<button type="button" class="grande perigo" data-a="apagar-mesmo">Apagar tudo</button>`),
     'apagar-mesmo': () => fechar(() => { D.apagar(); S = null; aba = 'inicio'; Object.assign(bv, { passo: 0, nome: '', salario: 0, dia: 5, fixos: [] }); app.innerHTML = ''; boasVindas(); }),
     'bv-volta': () => { guardarBv(); bv.passo--; boasVindas(); },
     'sem-salario': () => { bv.dia = +$('#b-dia').value; bv.salario = 0; bv.passo++; boasVindas(); },
@@ -421,19 +388,20 @@
     if (!S) return null;
     const f = D.processar(S);
     if (f.salarios || f.contas.length) salvar();
-    return f.salarios ? ['ganho', 'Caiu o salário! Copo cheio.'] : f.contas.length ? ['gasto', `Descontei ${f.contas.length === 1 ? f.contas[0].nome : f.contas.length + ' contas'} do mês.`] : null;
+    return f.salarios ? ['ganho', `Salário de ${brl(S.salario)} entrou`] : f.contas.length ? ['gasto', f.contas.length === 1 ? `${f.contas[0].nome} descontada` : `${f.contas.length} contas descontadas`] : null;
   }
   let convite = null, diaVisto = D.hoje();
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !S || folha.open || D.hoje() === diaVisto) return;
-    diaVisto = D.hoje(); hist.ciclo = null; const v = virada(); pintar(...(v || []));
+    if (document.hidden) return;
+    if (!S || folha.open || D.hoje() === diaVisto) return;
+    diaVisto = D.hoje(); hist.ciclo = null; const v = virada(); pintar(v?.[0]); if (v) avisar(v[1]);
   });
-  addEventListener('storage', e => { if (e.key === 'pingo:v1' && !folha.open) { S = D.carregar(); app.innerHTML = ''; pintar(); } });
+  addEventListener('storage', e => { if (e.key === 'capi:v1' && !folha.open) { S = D.carregar(); app.innerHTML = ''; pintar(); } });
 
-  $('.ab-gota').innerHTML = pingoSVG('feliz'); $('.ab-marca').innerHTML = marca;
-  setTimeout(() => $('#abertura').remove(), 1300);
+  $('.ab-capi').innerHTML = capiSVG('calma'); $('.ab-marca').innerHTML = marca;
+  setTimeout(() => $('#abertura').remove(), 1000);
   const v0 = virada();
-  setTimeout(() => { pintar(); if (v0) setTimeout(() => aba === 'inicio' && reagir(...v0), 700); }, 700);
+  setTimeout(() => { pintar(); if (v0) setTimeout(() => { reagir(v0[0]); avisar(v0[1]); }, 500); }, 500);
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
