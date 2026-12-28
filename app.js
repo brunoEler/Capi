@@ -73,8 +73,11 @@
   const fixas = t => S.fixos.filter(f => (f.tipo || 'gasto') === t);
   const cartaoDe = id => S.cartoes.find(c => c.id === id);
   const avatar = (x = '') => `<i ${x} class="avatar" ${S.foto ? `style="background-image:url(${S.foto})"` : ''}>${S.foto ? '' : esc([...(S.nome || 'C')][0].toUpperCase())}</i>`;
+  // A caixinha de credito nao e meta: o que entra nela vira limite do cartao.
+  const ehCaixinha = id => S.cartoes.some(c => c.caixinha === id), metasDe = () => S.metas.filter(m => !ehCaixinha(m.id));
+  const catTx = t => t.meta && ehCaixinha(t.meta) ? { n: t.tipo === 'gasto' ? 'Virou limite' : 'Saiu do limite', i: 'credit-card' } : cat(t.cat);
   const linhaTx = t => {
-    const c = cat(t.cat), nome = t.desc || c.n, k = t.vezes ? cartaoDe(t.cartao) : null;
+    const c = catTx(t), nome = t.desc || c.n, k = t.vezes ? cartaoDe(t.cartao) : null;
     const sub = [t.desc && t.desc !== c.n ? c.n : '', k ? `${k.nome}${t.vezes > 1 ? `, ${t.vezes}x` : ''}` : '', diaNome(t.data)].filter(Boolean).join(', ');
     return `<li><button class="linha" data-a="${t.vezes ? 'editar-compra' : 'editar'}" data-id="${esc(t.id)}"><span class="selo">${ico(c.i)}</span>
       <span class="txt"><b>${esc(nome)}</b><small>${esc(sub)}</small></span><span class="val ${t.tipo === 'ganho' ? 'mais' : ''}">${t.tipo === 'ganho' ? '+' : '−'} ${val(t.valor ?? t.total)}</span></button></li>`;
@@ -138,7 +141,7 @@
       ? `<p>Você pode gastar <b>${val(r.porDia)}</b> por dia até ${quando}</p>${r.pendente ? `<p>${val(r.pendente)} já separados para contas</p>` : ''}`
       : `<p>Faltam <b>${val(-r.livre)}</b> para chegar em ${quando}</p>${r.pendente ? '<p>Já contando as contas a pagar</p>' : ''}`;
     const ult = ordem(tudo()).slice(0, 5), abertas = r.contas.filter(x => !x.paga), pagas = r.contas.filter(x => x.paga);
-    const chega = r.receber.filter(x => !x.paga), soltas = S.metas.filter(m => !S.cartoes.some(c => c.caixinha === m.id));
+    const chega = r.receber.filter(x => !x.paga), soltas = metasDe();
     $('#baixo').innerHTML = `
       <button class="bloco par" data-a="aba" data-aba="historico"><span><small>Entrou</small><b class="mais">${val(r.entrou)}</b></span><span><small>Saiu</small><b>${val(r.saiu)}</b></span></button>
       ${chega.length ? `<div class="bloco"><header><h2>Para receber</h2></header><ul class="linhas">${chega.map(linhaConta).join('')}</ul></div>` : ''}
@@ -249,7 +252,7 @@
         ${cs.length ? `<div class="bloco"><header><h2>Para onde foi</h2>${hist.cat ? '<button class="liga" data-a="cat" data-k="">Limpar</button>' : ''}</header>${cs.map(([k, v]) => { const lim = S.limites[k]; return `<button class="barra" data-a="cat" data-k="${esc(k)}" ${hist.cat ? `aria-pressed="${hist.cat === k}"` : ''}><span><b>${cat(k).n}</b>${val(v)}${lim ? ` de ${val(lim)}` : `, ${v / con.total < .01 ? '<1' : Math.round(v / con.total * 100)}%`}</span>${medidor(lim ? v / lim : v / con.total, lim && v > lim)}</button>`; }).join('')}
           ${S.compras.length ? '<p class="nota">Compra parcelada conta uma parcela por mês.</p>' : ''}</div>` : ''}`;
     }
-    const l = ordem((q ? tudo() : doMes).filter(t => (hist.tipo === 'tudo' || (t.tipo || 'gasto') === hist.tipo) && (!hist.cat || (t.cat === hist.cat && t.tipo !== 'ganho')) && (!q || semAcento(`${t.desc || ''} ${cat(t.cat).n}`).includes(q))));
+    const l = ordem((q ? tudo() : doMes).filter(t => (hist.tipo === 'tudo' || (t.tipo || 'gasto') === hist.tipo) && (!hist.cat || (t.cat === hist.cat && t.tipo !== 'ganho')) && (!q || semAcento(`${t.desc || ''} ${catTx(t).n}`).includes(q))));
     const g = new Map(); l.slice(0, hist.max).forEach(t => g.has(t.data) ? g.get(t.data).push(t) : g.set(t.data, [t]));
     $('#lista').innerHTML = `<div class="bloco"><header><h2>${q ? plural(l.length, 'resultado', 'resultados') : 'Lançamentos'}</h2></header><div class="fichas">${[['tudo', 'Tudo'], ['gasto', 'Gastos'], ['ganho', 'Ganhos']].map(([k, n]) => `<button class="ficha" data-a="filtro" data-k="${k}" aria-pressed="${k === hist.tipo}">${n}</button>`).join('')}</div>
       ${[...g].map(([d, ts]) => { const s = ts.reduce((n, t) => n + (t.tipo === 'ganho' || t.meta || t.fatura ? 0 : t.valor ?? t.total), 0); return `<p class="diah"><span>${maiuscula(diaNome(d))}</span><span>${s ? '− ' + val(s) : ''}</span></p><ul class="linhas">${ts.map(linhaTx).join('')}</ul>`; }).join('')
@@ -265,7 +268,8 @@
     app.innerHTML = `<section class="tela"><div class="miolo"><div class="cab"><h1>Planejar</h1></div>
       <div class="bloco"><header><h2>Cartões</h2>${S.cartoes.length ? '<button class="liga" data-a="cartao-form">Novo cartão</button>' : ''}</header>${S.cartoes.length ? `<ul class="linhas">${S.cartoes.map(c => { const f = faturaAtual(c), u = D.usado(S, c); return `<li><button class="plano" data-a="cartao" data-id="${esc(c.id)}"><span><b>${esc(c.nome)}</b><b>${val(f.falta || 0)}</b></span><small>${situacao(f)}</small>${D.limite(S, c) ? medidor(u / D.limite(S, c), u > D.limite(S, c)) + `<small>${u > D.limite(S, c) ? `Passou ${val(u - D.limite(S, c))} do limite` : `${val(D.limite(S, c) - u)} de limite livre`}</small>` : ''}</button></li>`; }).join('')}</ul>` : vazio('cartao-form', 'credit-card', 'Cadastrar cartão', 'Fatura, limite e compras parceladas')}</div>
       <div class="bloco"><header><h2>Limites do mês</h2>${Object.keys(S.limites).length ? '<button class="liga" data-a="limite">Novo limite</button>' : ''}</header>${Object.keys(S.limites).length ? `<ul class="linhas">${Object.entries(S.limites).map(([k, l]) => { const v = con[k] || 0; return `<li><button class="plano" data-a="limite" data-k="${esc(k)}"><span><b>${cat(k).n}</b><b>${val(v)}</b></span>${medidor(v / l, v > l)}<small class="${v > l ? 'atras' : ''}">${v > l ? `Passou ${val(v - l)} de ${val(l)}` : `Ainda pode ${val(l - v)} de ${val(l)}`}</small></button></li>`; }).join('')}</ul>` : vazio('limite', 'chart-column', 'Definir um limite', 'Quanto gastar com mercado, lazer...')}</div>
-      <div class="bloco"><header><h2>Metas</h2>${S.metas.length ? '<button class="liga" data-a="meta-form">Nova meta</button>' : ''}</header>${S.metas.length ? `<ul class="linhas">${S.metas.map(m => { const g = D.guardado(S, m); return `<li><button class="plano" data-a="meta" data-id="${esc(m.id)}"><span><b>${esc(m.nome)}</b><b>${val(g)}</b></span>${m.alvo ? medidor(g / m.alvo) : ''}<small>${!m.alvo ? 'Guardado' : g >= m.alvo ? 'Meta alcançada' : `Faltam ${val(m.alvo - g)} de ${val(m.alvo)}`}</small></button></li>`; }).join('')}</ul>` : vazio('meta-form', 'target', 'Criar uma meta', 'Viagem, reserva de emergência...')}</div>
+      ${S.cartoes.filter(c => D.caixinha(S, c)).map(c => { const m = D.caixinha(S, c), g = D.guardado(S, m), l = D.livreNaMeta(S, m); return `<div class="bloco"><header><h2>Caixinha de crédito</h2><button class="liga" data-a="mover" data-id="${esc(m.id)}" data-s="1">Pôr dinheiro</button></header><ul class="linhas"><li><button class="plano" data-a="meta" data-id="${esc(m.id)}"><span><b>${esc(c.nome)}</b><b>${val(g)}</b></span>${medidor((g - l) / Math.max(1, g))}<small>${val(g - l)} em uso no cartão, ${val(l)} livres para retirar</small></button></li></ul></div>`; }).join('')}
+      <div class="bloco"><header><h2>Metas</h2>${metasDe().length ? '<button class="liga" data-a="meta-form">Nova meta</button>' : ''}</header>${metasDe().length ? `<ul class="linhas">${metasDe().map(m => { const g = D.guardado(S, m); return `<li><button class="plano" data-a="meta" data-id="${esc(m.id)}"><span><b>${esc(m.nome)}</b><b>${val(g)}</b></span>${m.alvo ? medidor(g / m.alvo) : ''}<small>${!m.alvo ? 'Guardado' : g >= m.alvo ? 'Meta alcançada' : `Faltam ${val(m.alvo - g)} de ${val(m.alvo)}`}</small></button></li>`; }).join('')}</ul>` : vazio('meta-form', 'target', 'Criar uma meta', 'Viagem, reserva de emergência...')}</div>
       <div class="bloco"><header><h2>Acontecimentos</h2>${futuros.length ? '<button class="liga" data-a="evento-novo">Novo</button>' : ''}</header>${futuros.length ? `<ul class="linhas">${futuros.map(e => `<li><button class="linha" data-a="evento" data-id="${esc(e.id)}"><span class="selo">${ico(cat(e.cat).i)}</span><span class="txt"><b>${esc(e.nome)}</b><small>${curta(e.data)}${e.data.slice(0, 4) !== D.hoje().slice(0, 4) ? ' ' + e.data.slice(0, 4) : ''}</small></span><span class="val ${e.tipo === 'ganho' ? 'mais' : ''}">${e.tipo === 'ganho' ? '+' : '−'} ${val(e.valor)}</span></button></li>`).join('')}</ul>` : vazio('evento-novo', 'calendar-days', 'Adicionar acontecimento', 'Férias, 13º, prêmio, viagem...')}</div>
       <div class="bloco"><header><h2>Contas fixas</h2></header>${vazio('fixos', 'repeat', fx.length ? plural(fx.length, 'conta', 'contas') : 'Adicionar conta', fx.length ? val(tf) + ' por mês' : 'Aluguel, internet, assinaturas')}</div></div></section>`;
   }
@@ -296,7 +300,7 @@
         ${ajuste('importar', 'upload', 'Trazer uma cópia', 'Substitui o que está aqui')}
         ${ajuste('planilha', 'sheet', 'Exportar planilha', 'Lançamentos em CSV, abre no Excel')}
         ${ajuste('apagar', 'trash-2', 'Apagar tudo', 'Remove os dados deste aparelho')}</ul></div>
-      <p class="rodape">${marca}Versão 3.4. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
+      <p class="rodape">${marca}Versão 3.5. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
   }
 
   /* ---------- pintura ---------- */
@@ -461,7 +465,7 @@
       const desfaz = mudar(s => {
         let x = c && s.cartoes.find(y => y.id === c.id); if (x) Object.assign(x, n); else s.cartoes.push(x = { id: D.id(), ...n });
         if (!gar) { delete x.caixinha; delete x.fora; return; }
-        let m = D.caixinha(s, x); if (!m) { m = { id: D.id(), nome: 'Caixinha ' + n.nome, alvo: 0, inicial: 0 }; s.metas.push(m); x.caixinha = m.id; }
+        let m = D.caixinha(s, x); if (!m) { m = { id: D.id(), nome: 'Caixinha de crédito', alvo: 0, inicial: 0 }; s.metas.push(m); x.caixinha = m.id; }
         // O limite do banco manda: rendimento a mais fica de fora, valor a menos entra como ja guardado.
         const dif = D.guardado(s, m) - n.limite; if (dif >= 0) x.fora = dif; else { m.inicial = (m.inicial || 0) - dif; x.fora = 0; }
       });
@@ -540,20 +544,22 @@
     }, k ? excluirBtn('tirar-limite', k, 'Tirar limite') : '');
   }
   function formMeta(m) {
-    form(m ? 'Editar meta' : 'Nova meta', `${campoTexto('m-nome', m?.nome, 'Para quê', 'Viagem, reserva...')}${campoValor('m-alvo', m?.alvo, 'Quanto quer juntar (opcional)')}`, 'Salvar', () => {
-      const n = { nome: $('#m-nome').value.trim(), alvo: ler($('#m-alvo').value) }; if (!n.nome) return erro('Dê um nome para a meta.');
-      pronto('Meta salva', mudar(s => { const x = m && s.metas.find(y => y.id === m.id); if (x) Object.assign(x, n); else s.metas.push({ id: D.id(), ...n }); }));
-    }, m ? excluirBtn('tirar-meta', m.id, 'Excluir meta') : '');
+    const cx = m && ehCaixinha(m.id);
+    form(cx ? 'Caixinha de crédito' : m ? 'Editar meta' : 'Nova meta', `${campoTexto('m-nome', m?.nome, cx ? 'Nome' : 'Para quê', 'Viagem, reserva...')}${cx ? '' : campoValor('m-alvo', m?.alvo, 'Quanto quer juntar (opcional)')}`, 'Salvar', () => {
+      const n = { nome: $('#m-nome').value.trim(), alvo: cx ? m.alvo : ler($('#m-alvo').value) }; if (!n.nome) return erro('Dê um nome para a meta.');
+      pronto(cx ? 'Nome salvo' : 'Meta salva', mudar(s => { const x = m && s.metas.find(y => y.id === m.id); if (x) Object.assign(x, n); else s.metas.push({ id: D.id(), ...n }); }));
+    }, m && !cx ? excluirBtn('tirar-meta', m.id, 'Excluir meta') : '');
   }
   function fichaMeta(id) {
     const m = S.metas.find(x => x.id === id); if (!m) return; const g = D.guardado(S, m), cofre = S.cartoes.find(c => c.caixinha === id), preso = g - D.livreNaMeta(S, m);
-    abrir(`<p class="grandao">${val(g)}</p><p class="nota">${!m.alvo ? 'Guardado' : g >= m.alvo ? 'Meta alcançada' : `Faltam ${val(m.alvo - g)} de ${val(m.alvo)}`}</p>${m.alvo ? medidor(g / m.alvo) : ''}${cofre ? `<ul class="linhas" style="margin-top:12px"><li class="linha"><span class="selo">${ico('lock-open')}</span><span class="txt"><b>Disponível agora</b><small>Pode retirar quando quiser</small></span><span class="val">${val(D.livreNaMeta(S, m))}</span></li><li class="linha"><span class="selo">${ico('lock')}</span><span class="txt"><b>Preso no cartão</b><small>${preso ? 'Pague a fatura para liberar' : 'Nada em uso'}</small></span><span class="val">${val(preso)}</span></li></ul><p class="nota">Vira limite: ${val(D.garantido(S, cofre))}. O rendimento não conta.</p>` : ''}<div class="pilha" style="margin-top:20px"><button class="grande" data-a="mover" data-id="${esc(id)}" data-s="1">Guardar</button>${(cofre ? D.livreNaMeta(S, m) : g) > 0 ? `<button class="grande neutro" data-a="mover" data-id="${esc(id)}" data-s="-1">Retirar</button>` : ''}<button class="grande neutro" data-a="meta-form" data-id="${esc(id)}">Editar meta</button></div>`, esc(m.nome));
+    abrir(`<p class="grandao">${val(g)}</p><p class="nota">${cofre ? 'Tudo que você põe aqui vira limite' : !m.alvo ? 'Guardado' : g >= m.alvo ? 'Meta alcançada' : `Faltam ${val(m.alvo - g)} de ${val(m.alvo)}`}</p>${m.alvo ? medidor(g / m.alvo) : ''}${cofre ? `<ul class="linhas" style="margin-top:12px"><li class="linha"><span class="selo">${ico('lock-open')}</span><span class="txt"><b>Disponível agora</b><small>Pode retirar quando quiser</small></span><span class="val">${val(D.livreNaMeta(S, m))}</span></li><li class="linha"><span class="selo">${ico('lock')}</span><span class="txt"><b>Preso no cartão</b><small>${preso ? 'Pague a fatura para liberar' : 'Nada em uso'}</small></span><span class="val">${val(preso)}</span></li></ul><p class="nota">Limite do cartão: ${val(D.garantido(S, cofre))}. O rendimento não vira limite.</p>` : ''}<div class="pilha" style="margin-top:20px"><button class="grande" data-a="mover" data-id="${esc(id)}" data-s="1">${cofre ? 'Pôr dinheiro' : 'Guardar'}</button>${(cofre ? D.livreNaMeta(S, m) : g) > 0 ? `<button class="grande neutro" data-a="mover" data-id="${esc(id)}" data-s="-1">Retirar</button>` : ''}<button class="grande neutro" data-a="meta-form" data-id="${esc(id)}">${cofre ? 'Mudar o nome' : 'Editar meta'}</button></div>`, esc(m.nome));
   }
   function mover(id, sinal) {
     const m = S.metas.find(x => x.id === id); if (!m) return;
-    form(sinal > 0 ? `Guardar em ${esc(m.nome)}` : `Retirar de ${esc(m.nome)}`, `${campoValor('g-valor', 0, 'Valor')}<p class="nota">${S.cartoes.some(c => c.caixinha === id) ? (sinal > 0 ? 'Sai do saldo e vira limite no cartão, no mesmo valor.' : 'Volta para o saldo e diminui o limite do cartão.') : sinal > 0 ? 'Sai do saldo e fica separado na meta.' : 'Volta para o seu saldo.'}</p>`, sinal > 0 ? 'Guardar' : 'Retirar', () => {
+    const cx = ehCaixinha(id);
+    form(cx ? (sinal > 0 ? 'Pôr limite no cartão' : 'Tirar da caixinha') : sinal > 0 ? `Guardar em ${esc(m.nome)}` : `Retirar de ${esc(m.nome)}`, `${campoValor('g-valor', 0, 'Valor')}<p class="nota">${S.cartoes.some(c => c.caixinha === id) ? (sinal > 0 ? 'Sai do saldo e vira limite no cartão, no mesmo valor.' : 'Volta para o saldo e diminui o limite do cartão.') : sinal > 0 ? 'Sai do saldo e fica separado na meta.' : 'Volta para o seu saldo.'}</p>`, sinal < 0 ? 'Retirar' : cx ? 'Virar limite' : 'Guardar', () => {
       const v = ler($('#g-valor').value); if (!v) return erro('Coloque o valor.'); if (sinal < 0 && v > D.guardado(S, m)) return erro(`Só tem ${brl(D.guardado(S, m))} guardados.`); if (sinal < 0 && v > D.livreNaMeta(S, m)) return erro(`Só ${brl(D.livreNaMeta(S, m))} estão livres. O resto garante compras do cartão: pague a fatura para liberar.`);
-      pronto(`${val(v)} ${sinal > 0 ? 'guardados' : 'de volta no saldo'}`, mudar(s => D.moverMeta(s, m, v * sinal)), sinal > 0 ? 'gasto' : 'ganho');
+      pronto(`${val(v)} ${sinal < 0 ? 'de volta no saldo' : cx ? 'viraram limite' : 'guardados'}`, mudar(s => D.moverMeta(s, m, v * sinal)), sinal > 0 ? 'gasto' : 'ganho');
     });
   }
 
@@ -579,7 +585,7 @@
   }
   async function planilha() {
     const cel = t => { t = String(t ?? ''); if (/^[=+\-@\t]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; }, num = c => (c / 100).toFixed(2).replace('.', ',');
-    const l = ordem(tudo()).map(t => [t.data.split('-').reverse().join('/'), cel(t.desc || cat(t.cat).n), cat(t.cat).n, t.vezes ? 'Cartão' : t.tipo === 'ganho' ? 'Ganho' : 'Gasto', t.vezes ? cel(cartaoDe(t.cartao)?.nome) : '', t.vezes || '', (t.tipo === 'ganho' ? '' : '-') + num(t.valor ?? t.total)].join(';'));
+    const l = ordem(tudo()).map(t => [t.data.split('-').reverse().join('/'), cel(t.desc || cat(t.cat).n), catTx(t).n, t.vezes ? 'Cartão' : t.tipo === 'ganho' ? 'Ganho' : 'Gasto', t.vezes ? cel(cartaoDe(t.cartao)?.nome) : '', t.vezes || '', (t.tipo === 'ganho' ? '' : '-') + num(t.valor ?? t.total)].join(';'));
     if (await baixar('\ufeff' + ['Data;Descrição;Categoria;Tipo;Cartão;Parcelas;Valor', ...l].join('\r\n'), `capi-${D.hoje()}.csv`, 'text/csv')) avisar('Planilha criada');
   }
   // Corta no meio e reduz: a foto vai junto com os dados, entao precisa ser leve.
@@ -662,7 +668,7 @@
     'opcoes-pagar': d => opcoesPagar(d.id, d.f), 'pagar-caixinha': d => pagarCaixinha(d.id, d.f), 'pagar-parte': d => pagarParte(d.id, d.f), conta: fichaConta, cartao: d => fichaCartao(d.id, d.f), 'cartao-form': d => formCartao(cartaoDe(d.id)), limite: d => formLimite(d.k), meta: d => fichaMeta(d.id), 'meta-form': d => formMeta(S.metas.find(m => m.id === d.id)), mover: d => mover(d.id, +d.s),
     'evento-novo': novoEvento, 'evento-tipo': d => formEvento(null, d.t, d.k), evento: d => fichaEvento(d.id), 'evento-form': d => formEvento(S.eventos.find(e => e.id === d.id)), aconteceu: d => aconteceu(d.id),
     'tirar-evento': d => tirar('Acontecimento excluído', s => { s.eventos = s.eventos.filter(e => e.id !== d.id); }),
-    guardar: () => !S.metas.length ? formMeta() : S.metas.length === 1 ? mover(S.metas[0].id, 1) : abrir(`<ul class="linhas">${S.metas.map(m => `<li><button class="linha" data-a="mover" data-s="1" data-id="${esc(m.id)}"><span class="selo">${ico('target')}</span><span class="txt"><b>${esc(m.nome)}</b><small>${val(D.guardado(S, m))}${m.alvo ? ` de ${val(m.alvo)}` : ''}</small></span>${seta()}</button></li>`).join('')}</ul>`, 'Guardar em qual meta?'),
+    guardar: () => S.metas.length ? abrir(`<ul class="linhas">${S.metas.map(m => { const cx = ehCaixinha(m.id); return `<li><button class="linha" data-a="mover" data-s="1" data-id="${esc(m.id)}"><span class="selo">${ico(cx ? 'credit-card' : 'target')}</span><span class="txt"><b>${cx ? 'Caixinha de crédito' : esc(m.nome)}</b><small>${cx ? 'Vira limite no cartão' : val(D.guardado(S, m)) + (m.alvo ? ` de ${val(m.alvo)}` : '')}</small></span>${seta()}</button></li>`; }).join('')}<li><button class="linha" data-a="meta-form"><span class="selo">${ico('plus')}</span><span class="txt"><b>Nova meta</b><small>Viagem, reserva de emergência...</small></span>${seta()}</button></li></ul>`, 'Guardar onde?') : formMeta(),
     'tirar-cartao': d => tirar('Cartão excluído', s => { s.cartoes = s.cartoes.filter(c => c.id !== d.id); s.compras = s.compras.filter(c => c.cartao !== d.id); s.fixos.forEach(f => { if (f.cartao === d.id) delete f.cartao; }); }),
     'tirar-limite': d => tirar('Limite retirado', s => { delete s.limites[d.id]; }),
     'tirar-meta': d => { const m = achar('metas', d.id), g = D.guardado(S, m); tirar(g ? `Meta excluída, ${val(g)} voltaram ao saldo` : 'Meta excluída', s => { if (g > 0) D.moverMeta(s, m, -g); s.metas = s.metas.filter(x => x.id !== d.id); s.cartoes.forEach(c => { if (c.caixinha === d.id) { c.limite = 0; delete c.caixinha; delete c.fora; } }); }); },
