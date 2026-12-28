@@ -102,7 +102,7 @@
       </div></section>`;
     mostrado = 0; posX = 0; ocupada = false;
     atualizarInicio(r, true); viver();
-    if (!quieto()) { posX = -largura(); $('.flut').style.transform = `translateX(${posX}px)`; setTimeout(() => agir('nadar', 0), 500); }
+    if (!quieto()) { posX = -largura(); $('.flut').style.transform = `translateX(${posX}px)`; if (document.body.classList.contains('abrindo')) { $('.flut').style.visibility = 'hidden'; setTimeout(() => agir('emergir'), 640); } else setTimeout(() => agir('nadar', 0), 300); }
   }
   // Fatura que interessa agora e quanto do limite ainda esta livre.
   function resumoCartao(c) {
@@ -125,6 +125,7 @@
     olho.innerHTML = ico(S.oculto ? 'eye-off' : 'eye'); olho.setAttribute('aria-label', S.oculto ? 'Mostrar valores' : 'Esconder valores');
     const sobe = () => $('.nivel')?.style.setProperty('--n', r.nivel.toFixed(3));
     primeira ? requestAnimationFrame(() => requestAnimationFrame(sobe)) : sobe();
+    if (primeira) mostrado = r.saldo;
     contar(r.saldo);
     $('.regua').innerHTML = `Restam <b>${Math.round(r.nivel * 100)}%</b>`; $('.regua').hidden = r.nivel < .16 || S.oculto;
     idl.hidden = !r.base || S.oculto || Math.abs(alvo - r.nivel) < .05; idl.style.setProperty('--n', alvo.toFixed(3)); idl.classList.toggle('dentro', alvo < r.nivel);
@@ -176,9 +177,15 @@
     const p = partes(); if (!p) return;
     for (let i = 0; i < 5; i++) { const g = document.createElement('i'), w = 3 + Math.random() * 5; g.className = 'bolha'; g.style.cssText = `width:${w}px;height:${w}px;left:${p.f.offsetLeft + x + 40 + Math.random() * 40}px`; p.nivel.append(g); faz(g, [{ transform: 'translateY(52px)', opacity: 0 }, { opacity: .7, offset: .3 }, { transform: 'translateY(8px)', opacity: 0 }], { duration: 900, delay: i * 130, fill: 'both' }).then(() => g.remove()); }
   }
-  const largura = () => { const p = partes(); return Math.max(0, p.f.offsetLeft - 14); };
+  // Com a agua baixa, o texto "Ideal hoje" fica a esquerda: ela nao para em cima dele.
+  const largura = () => { const p = partes(), t = $('.ideal:not(.dentro):not([hidden]) span'); return Math.max(0, p.f.offsetLeft - (t ? t.offsetWidth + 34 : 14)); };
   const olhar = d => { const b = $('.flut button'); b.style.transform = d < 0 ? 'scaleX(-1)' : 'none'; };
   const ATOS = {
+    async emergir() {
+      const p = partes(); p.f.style.visibility = ''; respingo(6);
+      await faz(p.corpo, [{ transform: 'translateY(150px) rotate(-12deg)' }, { transform: 'translateY(-9px) rotate(-6deg)', offset: .65 }, { transform: 'none' }], { duration: 750, easing: 'ease-out' });
+      await ATOS.nadar(0);
+    },
     async nadar(alvo) {
       const p = partes(), w = largura(), de = posX, ate = alvo ?? (posX < -w / 2 ? 0 : -w * (.55 + Math.random() * .45)); if (Math.abs(ate - de) < 20) return;
       olhar(ate - de); p.c.classList.add('nada'); posX = ate; p.f.style.transform = `translateX(${ate}px)`;
@@ -725,10 +732,15 @@
 
   porTema();
   $('.ab-capi').innerHTML = capiSVG('calma'); $('.ab-marca').innerHTML = marca;
-  setTimeout(() => $('#abertura').remove(), 1000);
   const v0 = virada();
-  setTimeout(() => { pintar(); setTimeout(() => v0 ? (reagir(v0[0]), avisar(v0[1])) : lembrarCopia(), 500);
-    const q = new URLSearchParams(location.search).get('novo'); if (S && NOMES[q]) { history.replaceState(null, '', './'); abrirLanc({ tipo: q }); } }, 450);
+  setTimeout(() => {
+    const ab = $('#abertura'), t0 = performance.now(); 
+    try { pintar(); } finally {
+      // So sai da abertura com a tela de tras pronta.
+      setTimeout(() => { ab.classList.add('sai'); document.body.classList.remove('abrindo'); setTimeout(() => ab.remove(), 680); }, Math.max(60, 420 - (performance.now() - t0)));
+    }
+    setTimeout(() => v0 ? (reagir(v0[0]), avisar(v0[1])) : lembrarCopia(), 1300);
+    const q = new URLSearchParams(location.search).get('novo'); if (S && NOMES[q]) { history.replaceState(null, '', './'); abrirLanc({ tipo: q }); } }, 280);
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const tinha = !!navigator.serviceWorker.controller; let ja = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !ja && !folha.open && S) { ja = true; location.reload(); } });

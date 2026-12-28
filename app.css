@@ -19,13 +19,19 @@ button:active{transform:scale(.97)}
 .marca{font-weight:600;letter-spacing:-.05em;line-height:1}.marca i{font-style:normal;position:relative}
 .marca i::before{content:"";position:absolute;left:50%;top:.13em;width:.2em;height:.2em;background:#e9822b;border-radius:50%;transform:translateX(-50%)}
 
-/* abertura */
-#abertura{position:fixed;inset:0;z-index:50;background:var(--papel);overflow:hidden;animation:ab-sai .2s .75s ease-out forwards}
+/* abertura: a agua ja esta la, a Capi aparece, mergulha, e a agua desce mostrando o app */
+#abertura{position:fixed;inset:0;z-index:50;overflow:hidden;background:var(--papel)}
 #abertura>*{position:absolute;left:0;right:0}
-.ab-marca{top:calc(50% + 34px);text-align:center;font-size:46px;color:#fff;animation:ab-marca .4s .2s var(--sai) both}
-.ab-capi{top:calc(50% - 100px)}.ab-capi .capi{width:200px;margin:auto;animation:ab-sobe .6s var(--sai) both}
-.ab-agua{top:50%;bottom:0;background:var(--lago)}
-@keyframes ab-sobe{from{transform:translateY(90px)}}@keyframes ab-marca{from{opacity:0;transform:translateY(8px)}}@keyframes ab-sai{to{opacity:0;visibility:hidden}}
+.ab-capi{top:calc(var(--meio,50vh) - 100px)}.ab-capi .capi{width:200px;margin:auto;animation:ab-sobe .55s var(--sai) both}
+.ab-agua{top:var(--meio,50vh);height:120vh;background:var(--lago)}
+.ab-marca{top:calc(var(--meio,50vh) + 34px);text-align:center;font-size:46px;color:#fff;animation:ab-marca .35s .15s ease-out both}
+@keyframes ab-sobe{from{transform:translateY(140px)}}@keyframes ab-marca{from{opacity:0}}
+#abertura.sai{background:none;pointer-events:none}
+.sai .ab-marca{animation:ab-some .14s ease-out forwards}.sai .capi{animation:ab-mergulha .24s ease-in forwards}
+.sai .ab-agua,.sai .ab-capi{animation:ab-desce .5s .12s cubic-bezier(.6,0,.3,1) forwards}
+@keyframes ab-some{to{opacity:0}}@keyframes ab-mergulha{to{transform:translateY(150px)}}@keyframes ab-desce{to{transform:translateY(110vh)}}
+.abrindo #app,.abrindo #abas,.abrindo #aviso{opacity:0}
+#app,#abas{transition:opacity .22s ease-out}
 
 /* capi */
 .capi{display:block;width:150px;overflow:visible}
@@ -79,8 +85,8 @@ button:active{transform:scale(.97)}
 
 .tela-inicio .miolo{position:relative;z-index:3;margin-top:-22px;background:var(--papel);border-radius:22px 22px 0 0;padding-top:16px}
 .atalhos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.atalhos button{background:var(--folha);border-radius:16px;min-height:78px;padding:12px 6px 10px 12px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-size:14px;font-weight:500;text-align:left}.atalhos .ico{color:var(--lago);width:22px;height:22px}
-:root[data-theme=dark] .atalhos .ico{color:var(--elo)}.atalhos .forte{background:var(--tinta);color:var(--papel)}.atalhos .forte .ico{color:var(--laranja)!important;stroke-width:2.4}
+.atalhos button{background:var(--folha);border-radius:16px;min-height:78px;padding:12px 6px 10px 12px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-size:14px;font-weight:500;text-align:left}.atalhos .ico{color:var(--elo);width:22px;height:22px}
+.atalhos .forte{background:var(--tinta);color:var(--papel)}.atalhos .forte .ico{color:var(--laranja)!important;stroke-width:2.4}
 .grande{min-height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:17px;width:100%;background:var(--botao);color:#fff}
 .grande.neutro{background:var(--tom);color:var(--tinta)}
 .grande.perigo{background:none;color:var(--perigo)}
@@ -184,6 +190,6 @@ option{color:#17211f;background:#fff}
   .painel{position:sticky;top:28px}.painel .oi,.painel .saldo{padding-left:0}.tanque{border-radius:18px;--curso:230px}.tela-inicio .miolo{padding:0;margin:0;border-radius:0;max-width:none}.atalhos{margin-top:0}
   dialog{margin:auto;border-radius:20px}
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#abertura{animation:ab-sai .01ms .5s forwards!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 #l-ok{position:sticky;bottom:calc(10px + var(--pe));z-index:2;box-shadow:0 0 0 10px var(--folha)}#l-ok:disabled{opacity:1;background:var(--off)}
 dialog:has(#parcelas:not(:empty)) .teclas button{height:44px}
