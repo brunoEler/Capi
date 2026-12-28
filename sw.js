@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir sem internet. Mudou algum arquivo? Suba o numero da versao.
-const VERSAO = 'capi-7';
+const VERSAO = 'capi-9';
 const ARQUIVOS = ['./', 'app.css', 'app.js', 'dados.js', 'capi.js', 'icones.js', 'config.js', 'sync.js', 'manifest.webmanifest',
   'fontes/instrument-sans.woff2', 'icones/icone-192.png', 'icones/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(

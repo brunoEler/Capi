@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Capi</title>
 <meta name="claude:search" content="Aplicativo de finanças pessoais em português para celular. A pessoa define o salário, cadastra contas fixas, lança ganhos e gastos e vê o saldo como um nível de água que baixa, com uma capivara de perfil nadando nele, em visual sóbrio. Tem cartões com parcelas, limites por categoria, metas e histórico por mês. Também: controle de gastos, carteira, orçamento mensal.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://mzfsgrjesaitkmigkwqs.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://mzfsgrjesaitkmigkwqs.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="description" content="Veja quanto ainda tem até o próximo pagamento.">
 <meta name="theme-color" content="#f1f2f0" media="(prefers-color-scheme: light)">
@@ -50,6 +50,7 @@
 <nav id="abas" hidden aria-label="Principal"></nav>
 <dialog id="folha" aria-labelledby="folha-t"><div class="folha-dentro"></div></dialog>
 <div id="alerta" role="alert" hidden>Não consegui salvar neste aparelho. Libere espaço ou saia do modo privado, e guarde uma cópia em Conta.</div>
+<input type="file" id="arq-foto" accept="image/*" hidden>
 <input type="file" id="arquivo" accept=".json,application/json" hidden>
 <div id="aviso" role="status" aria-live="polite"></div>
 <noscript>A Capi precisa de JavaScript ligado para funcionar.</noscript>

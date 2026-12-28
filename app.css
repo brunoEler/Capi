@@ -38,14 +38,16 @@ button:active{transform:scale(.97)}
 .p-orelha{transform-origin:75px 32px;animation:orelha 8s infinite}
 .laranja{transform-box:fill-box;transform-origin:50% 100%;transition:transform .7s var(--anda),opacity .3s .4s}
 .capi[data-humor=baixa] .laranja,.capi[data-humor=dormindo].seca .laranja{transform:translate(46px,70px) rotate(150deg);opacity:0}
-.capi.r-ganho .laranja{animation:quica .6s var(--sai)}.capi.r-gasto .p-corpo{animation:afunda .9s var(--sai)}
-.capi.r-toque .p-orelha{animation:abana .5s ease-in-out}.capi.r-toque .p-corpo{animation:afunda .7s var(--sai)}
 @keyframes flutua{50%{transform:translateY(2.5px) rotate(-.8deg)}}
 @keyframes pisca{0%,95%,100%{transform:none}97.5%{transform:scaleY(.1)}}
 @keyframes orelha{0%,94%,100%{transform:none}96%{transform:rotate(-16deg)}98%{transform:rotate(6deg)}}
-@keyframes abana{25%,75%{transform:rotate(-18deg)}50%{transform:rotate(8deg)}}
-@keyframes quica{40%{transform:translateY(-12px)}}
-@keyframes afunda{35%{transform:translateY(11px) rotate(2deg)}}
+.p-boca{transform-box:fill-box}
+.capi.nada .p-corpo{animation:nada .95s ease-in-out infinite}
+@keyframes nada{0%,100%{transform:translateY(1px) rotate(1.5deg)}50%{transform:translateY(-4px) rotate(-2.5deg)}}
+.gota,.bolha{position:absolute;top:2px;border-radius:50%;pointer-events:none}.gota{background:var(--lago2)}.bolha{border:1.5px solid #ffffffa0}
+.avatar{background-size:cover;background-position:center}
+.eu{display:flex;align-items:center;gap:16px}.eu button{position:relative;flex:none}.eu .avatar,.ver-foto .avatar{width:72px;height:72px;border-radius:50%;background-color:var(--tinta);color:var(--papel);display:grid;place-items:center;font-style:normal;font-size:28px;font-weight:600}.eu button span{position:absolute;right:-4px;bottom:-4px;width:30px;height:30px;border-radius:50%;background:var(--folha);display:grid;place-items:center}.eu button .ico{width:16px}.eu h1{overflow-wrap:anywhere}
+.ver-foto{display:grid;place-items:center;padding:6px 0 22px}.ver-foto .avatar{width:180px;height:180px;font-size:64px}
 
 /* estrutura */
 .tela{padding-bottom:calc(100px + var(--pe))}
@@ -57,7 +59,7 @@ button:active{transform:scale(.97)}
 
 /* saldo e nivel */
 .painel{padding-top:calc(var(--topo) + 8px)}
-.oi{display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 20px}.quem{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500}.quem i{font-style:normal;width:34px;height:34px;border-radius:50%;background:var(--tinta);color:var(--papel);display:grid;place-items:center;font-size:15px;font-weight:600;flex:none}.quem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
+.oi{display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 20px}.quem{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500}.quem i{font-style:normal;width:34px;height:34px;border-radius:50%;background-color:var(--tinta);color:var(--papel);display:grid;place-items:center;font-size:15px;font-weight:600;flex:none}.quem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
 .redondo{width:44px;height:44px;display:grid;place-items:center}
 .saldo{padding:10px 20px 0}.saldo>small{font-size:15px;color:var(--fraca);display:block}.saldo strong small{font-size:.46em;letter-spacing:-.01em;font-weight:500;color:var(--fraca)}
 .saldo strong{display:block;font-size:clamp(42px,13vw,56px);line-height:1.08;font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -69,7 +71,7 @@ button:active{transform:scale(.97)}
 .onda{position:absolute;top:0;left:0;width:200%;height:8px;fill:var(--lago);animation:onda 14s linear infinite}
 .onda.tras{top:-4px;height:14px;fill:var(--lago2);animation-duration:22s;animation-direction:reverse}
 @keyframes onda{to{transform:translateX(-50%)}}
-.flut{position:absolute;right:28px;top:-61px}.flut button{display:block}.flut button:active{transform:none}
+.flut{position:absolute;right:28px;top:-61px}.flut button{display:block}.flut button:active{opacity:.92}
 .flut .capi{width:112px}
 .regua{position:absolute;left:20px;top:17px;color:#fff;font-size:15px}.regua b{font-weight:600}
 .ideal{position:absolute;left:0;right:0;top:calc(var(--ar) + (1 - var(--n))*var(--curso));border-top:1.5px dashed var(--tr);color:var(--fraca);font-size:13px;padding-left:20px}

@@ -72,6 +72,7 @@
   const medidor = (p, alerta) => `<i class="medidor${alerta ? ' passou' : ''}" style="--w:${Math.max(0, Math.min(100, p * 100)).toFixed(1)}%"></i>`;
   const fixas = t => S.fixos.filter(f => (f.tipo || 'gasto') === t);
   const cartaoDe = id => S.cartoes.find(c => c.id === id);
+  const avatar = (x = '') => `<i ${x} class="avatar" ${S.foto ? `style="background-image:url(${S.foto})"` : ''}>${S.foto ? '' : esc([...(S.nome || 'C')][0].toUpperCase())}</i>`;
   const linhaTx = t => {
     const c = cat(t.cat), nome = t.desc || c.n, k = t.vezes ? cartaoDe(t.cartao) : null;
     const sub = [t.desc && t.desc !== c.n ? c.n : '', k ? `${k.nome}${t.vezes > 1 ? `, ${t.vezes}x` : ''}` : '', diaNome(t.data)].filter(Boolean).join(', ');
@@ -99,8 +100,9 @@
           <button data-a="novo" data-tipo="cartao">${ico('credit-card')}No cartão</button><button data-a="guardar">${ico('target')}Guardar</button></div>
         <div id="baixo"></div>
       </div></section>`;
-    mostrado = 0;
-    atualizarInicio(r, true);
+    mostrado = 0; posX = 0; ocupada = false;
+    atualizarInicio(r, true); viver();
+    if (!quieto()) { posX = -largura(); $('.flut').style.transform = `translateX(${posX}px)`; setTimeout(() => agir('nadar', 0), 500); }
   }
   // Fatura que interessa agora e quanto do limite ainda esta livre.
   function resumoCartao(c) {
@@ -119,7 +121,7 @@
   function atualizarInicio(r, primeira) {
     const p = $('.tanque .capi'), idl = $('.ideal'), alvo = r.faltam / D.dias(r.c.ini, r.c.fim), olho = $('[data-a=olho]'), quando = curta(r.c.fim);
     p.dataset.humor = humor(r); p.classList.toggle('seca', r.saldo <= 0);
-    $('#inicial').textContent = [...(S.nome || 'C')][0].toUpperCase(); $('#nome').textContent = S.nome || 'Sua conta';
+    $('#inicial').outerHTML = avatar('id="inicial"'); $('#nome').textContent = S.nome || 'Sua conta';
     olho.innerHTML = ico(S.oculto ? 'eye-off' : 'eye'); olho.setAttribute('aria-label', S.oculto ? 'Mostrar valores' : 'Esconder valores');
     const sobe = () => $('.nivel')?.style.setProperty('--n', r.nivel.toFixed(3));
     primeira ? requestAnimationFrame(() => requestAnimationFrame(sobe)) : sobe();
@@ -136,7 +138,7 @@
       <button class="bloco par" data-a="aba" data-aba="historico"><span><small>Entrou</small><b class="mais">${val(r.entrou)}</b></span><span><small>Saiu</small><b>${val(r.saiu)}</b></span></button>
       ${chega.length ? `<div class="bloco"><header><h2>Para receber</h2></header><ul class="linhas">${chega.map(linhaConta).join('')}</ul></div>` : ''}
       ${S.cartoes.length ? `<div class="bloco"><header><h2>${S.cartoes.length > 1 ? 'Cartões de crédito' : 'Cartão de crédito'}</h2><button class="liga" data-a="novo" data-tipo="cartao">Lançar compra</button></header>${S.cartoes.map(resumoCartao).join('')}</div>` : ''}
-      ${S.metas.length ? `<div class="bloco"><header><h2>Guardado em metas</h2></header>${(() => { const g = S.metas.reduce((n, m) => n + D.guardado(S, m), 0), al = S.metas.reduce((n, m) => n + m.alvo, 0); return `<button class="cartao" data-a="aba" data-aba="planejar"><span>${plural(S.metas.length, 'meta', 'metas')}${seta()}</span><b>${val(g)}</b>${medidor(g / al)}<small>de ${val(al)}</small></button>`; })()}</div>` : ''}
+      ${S.metas.length ? `<div class="bloco"><header><h2>Guardado em metas</h2></header>${(() => { const g = S.metas.reduce((n, m) => n + D.guardado(S, m), 0), al = S.metas.every(m => m.alvo) ? S.metas.reduce((n, m) => n + m.alvo, 0) : 0; return `<button class="cartao" data-a="aba" data-aba="planejar"><span>${plural(S.metas.length, 'meta', 'metas')}${seta()}</span><b>${val(g)}</b>${al ? `${medidor(g / al)}<small>de ${val(al)}</small>` : ''}</button>`; })()}</div>` : ''}
       <div class="bloco"><header><h2>Contas do mês</h2>${fixas('gasto').length ? '<button class="liga" data-a="fixos">Ver todas</button>' : ''}</header>
         <ul class="linhas">${[...abertas, ...pagas].map(linhaConta).join('') || `<li><button class="linha" data-a="fixo"><span class="selo">${ico('plus')}</span><span class="txt"><b>Adicionar conta fixa</b><small>Aluguel, internet, assinaturas</small></span></button></li>`}</ul></div>
       <div class="bloco"><header><h2>Últimos lançamentos</h2>${tudo().length > 5 ? '<button class="liga" data-a="aba" data-aba="historico">Ver tudo</button>' : ''}</header>
@@ -156,11 +158,61 @@
     })(t0);
     setTimeout(() => { if (eu === contaId && el.isConnected) poe(alvo); }, 800);
   }
+  /* ---------- a vida da Capi ---------- */
+  // De tempos em tempos ela faz uma coisa: nada ate o outro lado, mergulha, mexe a orelha, mastiga, rola a laranja.
+  const quieto = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let posX = 0, vidaTimer, ocupada = false;
+  const partes = () => { const f = $('.flut'); return f && { f, b: $('button', f), c: $('.capi', f), corpo: $('.p-corpo', f), nivel: $('.nivel') }; };
+  const faz = (el, q, o) => { const a = el.animate(q, { easing: 'ease-in-out', ...o }); return a.finished.catch(() => {}); };
+  function respingo(n = 6, forte = 1) {
+    const p = partes(); if (!p || quieto()) return;
+    for (let i = 0; i < n; i++) {
+      const g = document.createElement('i'), lado = i % 2 ? 1 : -1, w = 4 + Math.random() * 4; g.className = 'gota'; g.style.cssText = `width:${w}px;height:${w}px;left:${p.f.offsetLeft + posX + 56 + lado * 34}px`;
+      p.nivel.append(g); const dx = lado * (8 + Math.random() * 26), h = (18 + Math.random() * 22) * forte;
+      faz(g, [{ transform: 'none', opacity: 1 }, { transform: `translate(${dx * .6}px,${-h}px)`, opacity: 1, offset: .45, easing: 'ease-in' }, { transform: `translate(${dx}px,14px)`, opacity: 0 }], { duration: 620 + Math.random() * 200, easing: 'ease-out' }).then(() => g.remove());
+    }
+  }
+  function bolhas(x) {
+    const p = partes(); if (!p) return;
+    for (let i = 0; i < 5; i++) { const g = document.createElement('i'), w = 3 + Math.random() * 5; g.className = 'bolha'; g.style.cssText = `width:${w}px;height:${w}px;left:${p.f.offsetLeft + x + 40 + Math.random() * 40}px`; p.nivel.append(g); faz(g, [{ transform: 'translateY(52px)', opacity: 0 }, { opacity: .7, offset: .3 }, { transform: 'translateY(8px)', opacity: 0 }], { duration: 900, delay: i * 130, fill: 'both' }).then(() => g.remove()); }
+  }
+  const largura = () => { const p = partes(); return Math.max(0, p.f.offsetLeft - 14); };
+  const olhar = d => { const b = $('.flut button'); b.style.transform = d < 0 ? 'scaleX(-1)' : 'none'; };
+  const ATOS = {
+    async nadar(alvo) {
+      const p = partes(), w = largura(), de = posX, ate = alvo ?? (posX < -w / 2 ? 0 : -w * (.55 + Math.random() * .45)); if (Math.abs(ate - de) < 20) return;
+      olhar(ate - de); p.c.classList.add('nada'); posX = ate; p.f.style.transform = `translateX(${ate}px)`;
+      await faz(p.f, [{ transform: `translateX(${de}px)` }, { transform: `translateX(${ate}px)` }], { duration: 900 + Math.abs(ate - de) * 14, easing: 'cubic-bezier(.45,.05,.4,1)' });
+      p.c.classList.remove('nada');
+    },
+    async mergulhar() {
+      const p = partes(), w = largura(), de = posX, ate = -Math.random() * w; respingo(4, .7);
+      await faz(p.corpo, [{ transform: 'none' }, { transform: 'translateY(-5px) rotate(-5deg)', offset: .3 }, { transform: 'translateY(150px) rotate(16deg)' }], { duration: 750, fill: 'forwards' });
+      bolhas(de); olhar(ate - de); posX = ate; p.f.style.transform = `translateX(${ate}px)`; await new Promise(r => setTimeout(r, 1100));
+      respingo(6); await faz(p.corpo, [{ transform: 'translateY(150px) rotate(-12deg)' }, { transform: 'translateY(-9px) rotate(-6deg)', offset: .65 }, { transform: 'none' }], { duration: 800, easing: 'ease-out' });
+      p.corpo.getAnimations().forEach(a => a.effect.getTiming().fill === 'forwards' && a.cancel());
+    },
+    orelha: () => faz($('.flut .p-orelha'), [{ transform: 'none' }, { transform: 'rotate(-20deg)' }, { transform: 'rotate(9deg)' }, { transform: 'rotate(-16deg)' }, { transform: 'none' }], { duration: 620 }),
+    mastigar: () => Promise.all([faz($('.flut .p-boca'), [{ transform: 'none' }, { transform: 'translate(-1px,2.6px)' }, { transform: 'translate(1px,.5px)' }, { transform: 'none' }], { duration: 430, iterations: 5 }), faz($('.flut .p-corpo'), [{ transform: 'none' }, { transform: 'translateY(1.500px)' }, { transform: 'none' }], { duration: 430, iterations: 5 })]),
+    laranja: () => faz($('.flut .laranja'), [{ transform: 'none' }, { transform: 'translate(25px,6px) rotate(150deg)', offset: .4 }, { transform: 'translate(25px,6px) rotate(150deg)', offset: .55 }, { transform: 'translate(-3px,0) rotate(-20deg)', offset: .9 }, { transform: 'none' }], { duration: 2300 }),
+    espiar: () => faz($('.flut .p-corpo'), [{ transform: 'none' }, { transform: 'translateY(-9px) rotate(-8deg)', offset: .25 }, { transform: 'translateY(-9px) rotate(-8deg)', offset: .75 }, { transform: 'none' }], { duration: 2000 }),
+  };
+  async function agir(nome, arg) { if (ocupada || !partes()) return; ocupada = true; try { await ATOS[nome](arg); } catch {} ocupada = false; }
+  function viver() {
+    clearTimeout(vidaTimer);
+    vidaTimer = setTimeout(async () => {
+      const p = partes(), h = p?.c.dataset.humor;
+      if (p && !document.hidden && !folha.open && !quieto() && scrollY < 260 && h !== 'dormindo') {
+        const l = ['nadar', 'nadar', 'mergulhar', 'orelha', 'mastigar', 'espiar', ...(h === 'baixa' ? [] : ['laranja'])]; await agir(l[Math.floor(Math.random() * l.length)]);
+      }
+      viver();
+    }, 2200 + Math.random() * 3200);
+  }
   function reagir(tipo) {
-    const p = $('.tanque .capi'); if (!p) return;
-    p.classList.remove('r-ganho', 'r-gasto', 'r-toque'); void p.getBoundingClientRect();
-    p.classList.add('r-' + tipo);
-    clearTimeout(p.fim); p.fim = setTimeout(() => p.classList.remove('r-' + tipo), 950);
+    const p = partes(); if (!p || quieto()) return;
+    const G = { ganho: [{ transform: 'none' }, { transform: 'translateY(9px)', offset: .15 }, { transform: 'translateY(-34px) rotate(-12deg)', offset: .5 }, { transform: 'translateY(12px) rotate(5deg)', offset: .8 }, { transform: 'none' }], gasto: [{ transform: 'none' }, { transform: 'translateY(20px) rotate(4deg)', offset: .4 }, { transform: 'translateY(-3px)', offset: .8 }, { transform: 'none' }] };
+    if (tipo === 'toque') { if (ocupada) return; respingo(8, 1.2); return agir(['mergulhar', 'espiar', 'laranja', 'orelha'][Math.floor(Math.random() * 4)]); }
+    faz(p.corpo, G[tipo], { duration: tipo === 'ganho' ? 1000 : 900, iterations: tipo === 'ganho' ? 2 : 1 }); setTimeout(() => respingo(tipo === 'ganho' ? 12 : 5, tipo === 'ganho' ? 1.4 : .6), tipo === 'ganho' ? 780 : 120);
   }
 
   /* ---------- historico ---------- */
@@ -202,7 +254,7 @@
     app.innerHTML = `<section class="tela"><div class="miolo"><div class="cab"><h1>Planejar</h1></div>
       <div class="bloco"><header><h2>Cartões</h2>${S.cartoes.length ? '<button class="liga" data-a="cartao-form">Novo cartão</button>' : ''}</header>${S.cartoes.length ? `<ul class="linhas">${S.cartoes.map(c => { const f = faturaAtual(c), u = D.usado(S, c); return `<li><button class="plano" data-a="cartao" data-id="${esc(c.id)}"><span><b>${esc(c.nome)}</b><b>${val(f.falta || 0)}</b></span><small>${situacao(f)}</small>${c.limite ? medidor(u / c.limite, u > c.limite) + `<small>${u > c.limite ? `Passou ${val(u - c.limite)} do limite` : `${val(c.limite - u)} de limite livre`}</small>` : ''}</button></li>`; }).join('')}</ul>` : vazio('cartao-form', 'credit-card', 'Cadastrar cartão', 'Fatura, limite e compras parceladas')}</div>
       <div class="bloco"><header><h2>Limites do mês</h2>${Object.keys(S.limites).length ? '<button class="liga" data-a="limite">Novo limite</button>' : ''}</header>${Object.keys(S.limites).length ? `<ul class="linhas">${Object.entries(S.limites).map(([k, l]) => { const v = con[k] || 0; return `<li><button class="plano" data-a="limite" data-k="${esc(k)}"><span><b>${cat(k).n}</b><b>${val(v)}</b></span>${medidor(v / l, v > l)}<small class="${v > l ? 'atras' : ''}">${v > l ? `Passou ${val(v - l)} de ${val(l)}` : `Ainda pode ${val(l - v)} de ${val(l)}`}</small></button></li>`; }).join('')}</ul>` : vazio('limite', 'chart-column', 'Definir um limite', 'Quanto gastar com mercado, lazer...')}</div>
-      <div class="bloco"><header><h2>Metas</h2>${S.metas.length ? '<button class="liga" data-a="meta-form">Nova meta</button>' : ''}</header>${S.metas.length ? `<ul class="linhas">${S.metas.map(m => { const g = D.guardado(S, m); return `<li><button class="plano" data-a="meta" data-id="${esc(m.id)}"><span><b>${esc(m.nome)}</b><b>${val(g)}</b></span>${medidor(g / m.alvo)}<small>${g >= m.alvo ? 'Meta alcançada' : `Faltam ${val(m.alvo - g)} de ${val(m.alvo)}`}</small></button></li>`; }).join('')}</ul>` : vazio('meta-form', 'target', 'Criar uma meta', 'Viagem, reserva de emergência...')}</div>
+      <div class="bloco"><header><h2>Metas</h2>${S.metas.length ? '<button class="liga" data-a="meta-form">Nova meta</button>' : ''}</header>${S.metas.length ? `<ul class="linhas">${S.metas.map(m => { const g = D.guardado(S, m); return `<li><button class="plano" data-a="meta" data-id="${esc(m.id)}"><span><b>${esc(m.nome)}</b><b>${val(g)}</b></span>${m.alvo ? medidor(g / m.alvo) : ''}<small>${!m.alvo ? 'Guardado' : g >= m.alvo ? 'Meta alcançada' : `Faltam ${val(m.alvo - g)} de ${val(m.alvo)}`}</small></button></li>`; }).join('')}</ul>` : vazio('meta-form', 'target', 'Criar uma meta', 'Viagem, reserva de emergência...')}</div>
       <div class="bloco"><header><h2>Acontecimentos</h2>${futuros.length ? '<button class="liga" data-a="evento-novo">Novo</button>' : ''}</header>${futuros.length ? `<ul class="linhas">${futuros.map(e => `<li><button class="linha" data-a="evento" data-id="${esc(e.id)}"><span class="selo">${ico(cat(e.cat).i)}</span><span class="txt"><b>${esc(e.nome)}</b><small>${curta(e.data)}${e.data.slice(0, 4) !== D.hoje().slice(0, 4) ? ' ' + e.data.slice(0, 4) : ''}</small></span><span class="val ${e.tipo === 'ganho' ? 'mais' : ''}">${e.tipo === 'ganho' ? '+' : '−'} ${val(e.valor)}</span></button></li>`).join('')}</ul>` : vazio('evento-novo', 'calendar-days', 'Adicionar acontecimento', 'Férias, 13º, prêmio, viagem...')}</div>
       <div class="bloco"><header><h2>Contas fixas</h2></header>${vazio('fixos', 'repeat', fx.length ? plural(fx.length, 'conta', 'contas') : 'Adicionar conta', fx.length ? val(tf) + ' por mês' : 'Aluguel, internet, assinaturas')}</div></div></section>`;
   }
@@ -215,7 +267,7 @@
   const tema = () => { try { return localStorage.getItem('capi:tema') || 'auto'; } catch { return 'auto'; } };
   function telaConta() {
     const sy = window.capiSync?.linha?.();
-    app.innerHTML = `<section class="tela"><div class="miolo"><div class="cab"><h1>Conta</h1></div>
+    app.innerHTML = `<section class="tela"><div class="miolo"><div class="cab eu"><button data-a="foto" aria-label="Trocar foto de perfil">${avatar()}<span>${ico('camera')}</span></button><h1>${esc(S.nome || 'Conta')}</h1></div>
       <div class="bloco"><header><h2>Seu dinheiro</h2></header><ul class="linhas">
         ${ajuste('salario', 'wallet', 'Salário', S.salario ? `${val(S.salario)}, todo dia ${S.dia}` : 'Sem valor fixo')}
         ${ajuste('ganhos', 'plus', 'Outros ganhos do mês', fixas('ganho').length ? fixas('ganho').map(f => `${esc(f.nome)} ${val(f.valor)}`).join(', ') : 'Benefício, pensão, bico fixo')}
@@ -233,7 +285,7 @@
         ${ajuste('importar', 'upload', 'Trazer uma cópia', 'Substitui o que está aqui')}
         ${ajuste('planilha', 'sheet', 'Exportar planilha', 'Lançamentos em CSV, abre no Excel')}
         ${ajuste('apagar', 'trash-2', 'Apagar tudo', 'Remove os dados deste aparelho')}</ul></div>
-      <p class="rodape">${marca}Versão 3.1. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
+      <p class="rodape">${marca}Versão 3.2. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
   }
 
   /* ---------- pintura ---------- */
@@ -447,14 +499,14 @@
     }, k ? excluirBtn('tirar-limite', k, 'Tirar limite') : '');
   }
   function formMeta(m) {
-    form(m ? 'Editar meta' : 'Nova meta', `${campoTexto('m-nome', m?.nome, 'Para quê', 'Viagem, reserva...')}${campoValor('m-alvo', m?.alvo, 'Quanto quer juntar')}`, 'Salvar', () => {
-      const n = { nome: $('#m-nome').value.trim(), alvo: ler($('#m-alvo').value) }; if (!n.nome) return erro('Dê um nome para a meta.'); if (!n.alvo) return erro('Coloque o valor.');
+    form(m ? 'Editar meta' : 'Nova meta', `${campoTexto('m-nome', m?.nome, 'Para quê', 'Viagem, reserva...')}${campoValor('m-alvo', m?.alvo, 'Quanto quer juntar (opcional)')}`, 'Salvar', () => {
+      const n = { nome: $('#m-nome').value.trim(), alvo: ler($('#m-alvo').value) }; if (!n.nome) return erro('Dê um nome para a meta.');
       pronto('Meta salva', mudar(s => { const x = m && s.metas.find(y => y.id === m.id); if (x) Object.assign(x, n); else s.metas.push({ id: D.id(), ...n }); }));
     }, m ? excluirBtn('tirar-meta', m.id, 'Excluir meta') : '');
   }
   function fichaMeta(id) {
     const m = S.metas.find(x => x.id === id); if (!m) return; const g = D.guardado(S, m);
-    abrir(`<p class="grandao">${val(g)}</p><p class="nota">${g >= m.alvo ? 'Meta alcançada' : `Faltam ${val(m.alvo - g)} de ${val(m.alvo)}`}</p>${medidor(g / m.alvo)}<div class="pilha" style="margin-top:20px"><button class="grande" data-a="mover" data-id="${esc(id)}" data-s="1">Guardar</button>${g > 0 ? `<button class="grande neutro" data-a="mover" data-id="${esc(id)}" data-s="-1">Retirar</button>` : ''}<button class="grande neutro" data-a="meta-form" data-id="${esc(id)}">Editar meta</button></div>`, esc(m.nome));
+    abrir(`<p class="grandao">${val(g)}</p><p class="nota">${!m.alvo ? 'Guardado' : g >= m.alvo ? 'Meta alcançada' : `Faltam ${val(m.alvo - g)} de ${val(m.alvo)}`}</p>${m.alvo ? medidor(g / m.alvo) : ''}<div class="pilha" style="margin-top:20px"><button class="grande" data-a="mover" data-id="${esc(id)}" data-s="1">Guardar</button>${g > 0 ? `<button class="grande neutro" data-a="mover" data-id="${esc(id)}" data-s="-1">Retirar</button>` : ''}<button class="grande neutro" data-a="meta-form" data-id="${esc(id)}">Editar meta</button></div>`, esc(m.nome));
   }
   function mover(id, sinal) {
     const m = S.metas.find(x => x.id === id); if (!m) return;
@@ -488,6 +540,15 @@
     const cel = t => { t = String(t ?? ''); if (/^[=+\-@\t]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; }, num = c => (c / 100).toFixed(2).replace('.', ',');
     const l = ordem(tudo()).map(t => [t.data.split('-').reverse().join('/'), cel(t.desc || cat(t.cat).n), cat(t.cat).n, t.vezes ? 'Cartão' : t.tipo === 'ganho' ? 'Ganho' : 'Gasto', t.vezes ? cel(cartaoDe(t.cartao)?.nome) : '', t.vezes || '', (t.tipo === 'ganho' ? '' : '-') + num(t.valor ?? t.total)].join(';'));
     if (await baixar('\ufeff' + ['Data;Descrição;Categoria;Tipo;Cartão;Parcelas;Valor', ...l].join('\r\n'), `capi-${D.hoje()}.csv`, 'text/csv')) avisar('Planilha criada');
+  }
+  // Corta no meio e reduz: a foto vai junto com os dados, entao precisa ser leve.
+  async function porFoto(arq) {
+    try {
+      const u = URL.createObjectURL(arq), im = new Image(); im.src = u; await im.decode();
+      const c = document.createElement('canvas'), n = Math.min(im.naturalWidth, im.naturalHeight); c.width = c.height = 240;
+      c.getContext('2d').drawImage(im, (im.naturalWidth - n) / 2, (im.naturalHeight - n) / 2, n, n, 0, 0, 240, 240); URL.revokeObjectURL(u);
+      const f = c.toDataURL('image/jpeg', .82); pronto('Foto salva', mudar(s => { s.foto = f; }));
+    } catch { avisar('Não consegui abrir essa imagem'); }
   }
   async function importar(arq) {
     let s; try { s = JSON.parse(await arq.text()); if (!D.valido(s)) s = null; else { s = D.atualizar(s); D.processar(s); D.resumo(s); } } catch { s = null; }
@@ -560,7 +621,7 @@
     'pagar-parte': d => pagarParte(d.id, d.f), conta: fichaConta, cartao: d => fichaCartao(d.id, d.f), 'cartao-form': d => formCartao(cartaoDe(d.id)), limite: d => formLimite(d.k), meta: d => fichaMeta(d.id), 'meta-form': d => formMeta(S.metas.find(m => m.id === d.id)), mover: d => mover(d.id, +d.s),
     'evento-novo': novoEvento, 'evento-tipo': d => formEvento(null, d.t, d.k), evento: d => fichaEvento(d.id), 'evento-form': d => formEvento(S.eventos.find(e => e.id === d.id)), aconteceu: d => aconteceu(d.id),
     'tirar-evento': d => tirar('Acontecimento excluído', s => { s.eventos = s.eventos.filter(e => e.id !== d.id); }),
-    guardar: () => !S.metas.length ? formMeta() : S.metas.length === 1 ? mover(S.metas[0].id, 1) : abrir(`<ul class="linhas">${S.metas.map(m => `<li><button class="linha" data-a="mover" data-s="1" data-id="${esc(m.id)}"><span class="selo">${ico('target')}</span><span class="txt"><b>${esc(m.nome)}</b><small>${val(D.guardado(S, m))} de ${val(m.alvo)}</small></span>${seta()}</button></li>`).join('')}</ul>`, 'Guardar em qual meta?'),
+    guardar: () => !S.metas.length ? formMeta() : S.metas.length === 1 ? mover(S.metas[0].id, 1) : abrir(`<ul class="linhas">${S.metas.map(m => `<li><button class="linha" data-a="mover" data-s="1" data-id="${esc(m.id)}"><span class="selo">${ico('target')}</span><span class="txt"><b>${esc(m.nome)}</b><small>${val(D.guardado(S, m))}${m.alvo ? ` de ${val(m.alvo)}` : ''}</small></span>${seta()}</button></li>`).join('')}</ul>`, 'Guardar em qual meta?'),
     'tirar-cartao': d => tirar('Cartão excluído', s => { s.cartoes = s.cartoes.filter(c => c.id !== d.id); s.compras = s.compras.filter(c => c.cartao !== d.id); }),
     'tirar-limite': d => tirar('Limite retirado', s => { delete s.limites[d.id]; }),
     'tirar-meta': d => { const m = achar('metas', d.id), g = D.guardado(S, m); tirar(g ? `Meta excluída, ${val(g)} voltaram ao saldo` : 'Meta excluída', s => { if (g > 0) D.moverMeta(s, m, -g); s.metas = s.metas.filter(x => x.id !== d.id); }); },
@@ -571,6 +632,8 @@
     mes: d => { hist.ciclo = D.cicloMais(hist.ciclo, +d.n, S.dia); hist.cat = null; hist.max = 80; pintarHistorico(); }, 'ir-mes': d => { hist.ciclo = D.cicloDe(d.id, S.dia); hist.cat = null; hist.max = 80; pintarHistorico(); },
     filtro: d => { hist.tipo = d.k; hist.cat = null; pintarHistorico(); }, cat: d => { hist.cat = hist.cat === d.k ? null : d.k || null; hist.tipo = 'tudo'; pintarHistorico(); }, 'mais-lista': () => { hist.max += 200; pintarHistorico(); },
     fixos: () => listaFixos(), ganhos: () => listaFixos('ganho'), fixo: d => formFixo(S.fixos.find(f => f.id === d.id), d.t), instalar: guiaInstalar, exportar, planilha, importar: () => $('#arquivo').click(), sync: () => window.capiSync?.abrir(), avisos: () => window.capiSync?.avisos(),
+    foto: () => S.foto ? abrir(`<div class="ver-foto">${avatar()}</div><div class="pilha"><button class="grande" data-a="escolher-foto">Trocar foto</button><button class="grande perigo" data-a="tirar-foto">Remover foto</button></div>`, 'Foto de perfil') : $('#arq-foto').click(),
+    'escolher-foto': () => $('#arq-foto').click(), 'tirar-foto': () => tirar('Foto removida', s => { s.foto = ''; }),
     vira: (d, b) => { b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); if (lanc && b.id === 'l-iof') lanc.iof = on('l-iof'); },
     sobra: () => { mudar(s => { s.sobra = !s.sobra; }); pintar(); },
     tema: () => abrir(`<ul class="linhas">${Object.entries(TEMAS).map(([k, n]) => `<li><button class="linha" data-a="por-tema" data-k="${k}"><span class="txt"><b>${n}</b></span>${tema() === k ? ico('check') : ''}</button></li>`).join('')}</ul>`, 'Aparência'),
@@ -609,6 +672,7 @@
   });
   document.addEventListener('change', e => {
     const i = e.target;
+    if (i.id === 'arq-foto' && i.files[0]) { porFoto(i.files[0]); i.value = ''; }
     if (i.id === 'arquivo' && i.files[0]) { importar(i.files[0]); i.value = ''; }
     if (lanc) { if (i.id === 'l-cartao') lanc.cartao = i.value; if (i.id === 'l-vezes') lanc.vezes = +i.value; if (/^l-(cartao|vezes|data)$/.test(i.id)) pintarLanc(); }
     if (/^b-|^i-/.test(i.id || i.className)) guardarBv();

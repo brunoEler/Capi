@@ -29,7 +29,7 @@ const Dados = (() => {
   }
 
   const novo = () => ({
-    v: 2, nome: '', salario: 0, dia: 5, sobra: true, oculto: false,
+    v: 2, nome: '', foto: '', salario: 0, dia: 5, sobra: true, oculto: false,
     fixos: [], tx: [], autos: {}, cartoes: [], compras: [], limites: {}, metas: [], eventos: [], avisos: { contas: true, entradas: true, diario: false }, ultimoCiclo: null, criado: hoje(),
   });
 
@@ -63,7 +63,7 @@ const Dados = (() => {
   const talvez = (x, f) => x === undefined || x === null || f(x);
   function valido(s) {
     return !!s && (s.v === 1 || s.v === 2) && cent(s.salario) && ehDia(s.dia) && Array.isArray(s.tx) && Array.isArray(s.fixos)
-      && talvez(s.nome, x => texto(x, 60)) && talvez(s.ultimoCiclo, x => /^\d{4}-(0[1-9]|1[0-2])$/.test(x)) && talvez(s.criado, ehData) && mapa(s.autos, () => true)
+      && talvez(s.nome, x => texto(x, 60)) && talvez(s.foto, x => x === '' || (texto(x, 120000) && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x))) && talvez(s.ultimoCiclo, x => /^\d{4}-(0[1-9]|1[0-2])$/.test(x)) && talvez(s.criado, ehData) && mapa(s.autos, () => true)
       && lista(s.tx, t => cent(t.valor) && ehData(t.data) && (t.tipo === 'gasto' || t.tipo === 'ganho') && ehId(t.cat) && talvez(t.desc, x => texto(x, 200)) && talvez(t.venc, ehData) && talvez(t.fixo, ehId) && talvez(t.fatura, x => /^\d{4}-\d{2}$/.test(x)) && talvez(t.cartao, ehId) && talvez(t.meta, ehId) && talvez(t.evento, ehId))
       && lista(s.fixos, f => cent(f.valor) && ehDia(f.dia) && ehData(f.desde) && talvez(f.ate, ehData) && texto(f.nome, 80) && ehId(f.cat) && talvez(f.tipo, x => x === 'gasto' || x === 'ganho'))
       && lista(s.cartoes, c => texto(c.nome, 60) && cent(c.limite) && ehDia(c.fecha) && ehDia(c.vence))
