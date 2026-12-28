@@ -42,7 +42,7 @@
   /* ---------- estado ---------- */
   const rolagem = {};
   let S = D.carregar(), aba = 'inicio', avisoTimer, falhou = false;
-  const hist = { ciclo: null, q: '', tipo: 'tudo', cat: null, max: 80 };
+  const hist = { ciclo: null, q: '', tipo: 'tudo', cat: null, max: 8, todas: false };
   function salvar() {
     falhou = !D.salvar(S);
     alerta.hidden = !falhou;
@@ -76,11 +76,11 @@
   // A caixinha de credito nao e meta: o que entra nela vira limite do cartao.
   const ehCaixinha = id => S.cartoes.some(c => c.caixinha === id), metasDe = () => S.metas.filter(m => !ehCaixinha(m.id));
   const catTx = t => t.meta && ehCaixinha(t.meta) ? { n: t.tipo === 'gasto' ? 'Virou limite' : 'Saiu do limite', i: 'credit-card' } : cat(t.cat);
-  const linhaTx = t => {
+  const linhaTx = (t, semDia) => {
     const c = catTx(t), nome = t.desc || c.n, k = t.vezes ? cartaoDe(t.cartao) : null;
-    const sub = [t.desc && t.desc !== c.n ? c.n : '', k ? `${k.nome}${t.vezes > 1 ? `, ${t.vezes}x` : ''}` : '', diaNome(t.data)].filter(Boolean).join(', ');
+    const sub = [t.desc && t.desc !== c.n ? c.n : '', k ? `${k.nome}${t.vezes > 1 ? `, ${t.vezes}x` : ''}` : '', semDia === true ? '' : diaNome(t.data)].filter(Boolean).join(', ');
     return `<li><button class="linha" data-a="${t.vezes ? 'editar-compra' : 'editar'}" data-id="${esc(t.id)}"><span class="selo">${ico(c.i)}</span>
-      <span class="txt"><b>${esc(nome)}</b><small>${esc(sub)}</small></span><span class="val ${t.tipo === 'ganho' ? 'mais' : ''}">${t.tipo === 'ganho' ? '+' : '−'} ${val(t.valor ?? t.total)}</span></button></li>`;
+      <span class="txt"><b>${esc(nome)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="val ${t.tipo === 'ganho' ? 'mais' : ''}">${t.tipo === 'ganho' ? '+' : '−'} ${val(t.valor ?? t.total)}</span></button></li>`;
   };
   const tudo = () => [...S.tx, ...S.compras];
   const ordem = l => [...l].sort((a, b) => b.data.localeCompare(a.data) || (b.criado || 0) - (a.criado || 0));
@@ -150,7 +150,7 @@
       <div class="bloco"><header><h2>Contas do mês</h2>${fixas('gasto').length ? '<button class="liga" data-a="fixos">Ver todas</button>' : ''}</header>
         <ul class="linhas">${[...abertas, ...pagas].map(linhaConta).join('') || `<li><button class="linha" data-a="fixo"><span class="selo">${ico('plus')}</span><span class="txt"><b>Adicionar conta fixa</b><small>Aluguel, internet, assinaturas</small></span></button></li>`}</ul></div>
       <div class="bloco"><header><h2>Últimos lançamentos</h2>${tudo().length > 5 ? '<button class="liga" data-a="aba" data-aba="historico">Ver tudo</button>' : ''}</header>
-        ${ult.length ? `<ul class="linhas">${ult.map(linhaTx).join('')}</ul>` : '<p class="vazio">Nenhum lançamento ainda.</p>'}</div>`;
+        ${ult.length ? `<ul class="linhas">${ult.map(t => linhaTx(t)).join('')}</ul>` : '<p class="vazio">Nenhum lançamento ainda.</p>'}</div>`;
   }
   let mostrado = 0, contaId = 0;
   function contar(alvo) {
@@ -249,14 +249,15 @@
         <div class="bloco par"><div><small>Entrou</small><b class="mais">${val(D.soma(cx, 'ganho'))}</b></div><div><small>Saiu da conta</small><b>${val(D.soma(cx, 'gasto'))}</b></div></div>
         ${seis.length > 1 ? `<div class="bloco"><header><h2>Gastos por mês</h2></header><p class="nota">${antes && ant.fim > prim ? (c.id === hj.id ? `${val(con.total)} até agora. No mês anterior inteiro foram ${val(antes)}.` : dif ? `${val(Math.abs(dif))} ${dif > 0 ? 'a mais' : 'a menos'} que no mês anterior.` : 'Igual ao mês anterior.') : `${val(con.total)} neste mês.`}</p>
           <div class="colunas">${seis.map(({ x, v }) => `<button data-a="ir-mes" data-id="${x.ini}" aria-label="${nomeCiclo(x)}: ${val(v)}" aria-pressed="${x.id === c.id}"><span>${S.oculto ? '' : v >= 100000 ? (v / 100000).toFixed(1).replace('.', ',').replace(',0', '') + ' mil' : Math.round(v / 100)}</span><i style="--h:${(v / alto * 100).toFixed(1)}%"></i>${limpo(F.m.format(D.data(x.ini)))}</button>`).join('')}</div></div>` : ''}
-        ${cs.length ? `<div class="bloco"><header><h2>Para onde foi</h2>${hist.cat ? '<button class="liga" data-a="cat" data-k="">Limpar</button>' : ''}</header>${cs.map(([k, v]) => { const lim = S.limites[k]; return `<button class="barra" data-a="cat" data-k="${esc(k)}" ${hist.cat ? `aria-pressed="${hist.cat === k}"` : ''}><span><b>${cat(k).n}</b>${val(v)}${lim ? ` de ${val(lim)}` : `, ${v / con.total < .01 ? '<1' : Math.round(v / con.total * 100)}%`}</span>${medidor(lim ? v / lim : v / con.total, lim && v > lim)}</button>`; }).join('')}
-          ${S.compras.length ? '<p class="nota">Compra parcelada conta uma parcela por mês.</p>' : ''}</div>` : ''}`;
+        ${cs.length ? `<div class="bloco"><header><h2>Para onde foi</h2>${hist.cat ? '<button class="liga" data-a="cat" data-k="">Limpar</button>' : ''}</header>${(hist.todas || cs.length <= 6 ? cs : cs.slice(0, 5)).map(([k, v]) => { const lim = S.limites[k]; return `<button class="barra" data-a="cat" data-k="${esc(k)}" ${hist.cat ? `aria-pressed="${hist.cat === k}"` : ''}><span><b>${cat(k).n}</b>${val(v)}${lim ? ` de ${val(lim)}` : `, ${v / con.total < .01 ? '<1' : Math.round(v / con.total * 100)}%`}</span>${medidor(lim ? v / lim : v / con.total, lim && v > lim)}</button>`; }).join('')}
+          ${!hist.todas && cs.length > 6 ? `<button class="liga" data-a="todas-cat">Ver todas as ${cs.length}</button>` : ''}${S.compras.some(k => k.vezes > 1) ? '<p class="nota">Compra parcelada conta uma parcela por mês.</p>' : ''}</div>` : ''}`;
     }
     const l = ordem((q ? tudo() : doMes).filter(t => (hist.tipo === 'tudo' || (t.tipo || 'gasto') === hist.tipo) && (!hist.cat || (t.cat === hist.cat && t.tipo !== 'ganho')) && (!q || semAcento(`${t.desc || ''} ${catTx(t).n}`).includes(q))));
+    const totDia = {}; l.forEach(t => { if (t.tipo !== 'ganho' && !t.meta && !t.fatura) totDia[t.data] = (totDia[t.data] || 0) + (t.valor ?? t.total); });
     const g = new Map(); l.slice(0, hist.max).forEach(t => g.has(t.data) ? g.get(t.data).push(t) : g.set(t.data, [t]));
     $('#lista').innerHTML = `<div class="bloco"><header><h2>${q ? plural(l.length, 'resultado', 'resultados') : 'Lançamentos'}</h2></header><div class="fichas">${[['tudo', 'Tudo'], ['gasto', 'Gastos'], ['ganho', 'Ganhos']].map(([k, n]) => `<button class="ficha" data-a="filtro" data-k="${k}" aria-pressed="${k === hist.tipo}">${n}</button>`).join('')}</div>
-      ${[...g].map(([d, ts]) => { const s = ts.reduce((n, t) => n + (t.tipo === 'ganho' || t.meta || t.fatura ? 0 : t.valor ?? t.total), 0); return `<p class="diah"><span>${maiuscula(diaNome(d))}</span><span>${s ? '− ' + val(s) : ''}</span></p><ul class="linhas">${ts.map(linhaTx).join('')}</ul>`; }).join('')
-      || `<p class="vazio">${q || hist.cat || hist.tipo !== 'tudo' ? 'Nada encontrado.' : 'Nenhum lançamento neste mês.'}</p>`}${l.length > hist.max ? '<button class="grande neutro" data-a="mais-lista">Mostrar mais</button>' : ''}</div>`;
+      ${[...g].map(([d, ts]) => { const s = totDia[d]; return `<p class="diah"><span>${maiuscula(diaNome(d))}</span><span>${s ? '− ' + val(s) : ''}</span></p><ul class="linhas">${ts.map(t => linhaTx(t, true)).join('')}</ul>`; }).join('')
+      || `<p class="vazio">${q || hist.cat || hist.tipo !== 'tudo' ? 'Nada encontrado.' : 'Nenhum lançamento neste mês.'}</p>`}${l.length > hist.max ? `<button class="grande neutro mais-l" data-a="mais-lista">Mostrar mais (${l.length - hist.max})</button>` : ''}</div>`;
   }
 
   /* ---------- planejar ---------- */
@@ -301,7 +302,7 @@
         ${ajuste('importar', 'upload', 'Trazer uma cópia', 'Substitui o que está aqui')}
         ${ajuste('planilha', 'sheet', 'Exportar planilha', 'Lançamentos em CSV, abre no Excel')}
         ${ajuste('apagar', 'trash-2', 'Apagar tudo', 'Remove os dados deste aparelho')}</ul></div>
-      <p class="rodape">${marca}Versão 3.6. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
+      <p class="rodape">${marca}Versão 3.7. ${sy?.[2] ? 'Seus dados ficam neste aparelho e na sua conta.' : 'Seus dados ficam só neste aparelho.'}</p></div></section>`;
   }
 
   /* ---------- pintura ---------- */
@@ -315,7 +316,7 @@
     else ({ historico: telaHistorico, planejar: telaPlanejar, conta: telaConta })[aba]();
     if (tipo && aba === 'inicio') reagir(tipo);
   }
-  function irPara(k) { if (k === aba) return scrollTo({ top: 0, behavior: 'smooth' }); rolagem[aba] = scrollY; aba = k; Object.assign(hist, { ciclo: null, cat: null, q: '', tipo: 'tudo', max: 80 }); pintar(); scrollTo(0, rolagem[k] || 0); }
+  function irPara(k) { if (k === aba) return scrollTo({ top: 0, behavior: 'smooth' }); rolagem[aba] = scrollY; aba = k; Object.assign(hist, { ciclo: null, cat: null, q: '', tipo: 'tudo', max: 8, todas: false }); pintar(); scrollTo(0, rolagem[k] || 0); }
   function telaQuebrada() {
     app.innerHTML = `<section class="bv"><form>${marca}<div><h1>Não consegui ler seus dados</h1><p>Eles continuam guardados neste aparelho. Baixe o arquivo antes de recomeçar, para poder recuperar.</p></div><div class="fim"><button type="button" class="grande" data-a="baixar-quebrado">Baixar o arquivo</button><button type="button" class="grande neutro" data-a="importar">Trazer uma cópia</button><button type="button" class="grande perigo" data-a="recomecar">Recomeçar do zero</button></div></form></section>`;
   }
@@ -730,8 +731,8 @@
     tipo: d => { if (lanc.tipo === d.k) return; if (d.k === 'cartao' && !S.cartoes.length) { const l = lanc; return formCartao(null, () => abrirLanc({ ...l, tipo: 'cartao', cat: CATS.cartao.some(c => c[0] === l.cat) ? l.cat : 'mercado' })); } lanc.tipo = d.k; if (!CATS[d.k].some(c => c[0] === lanc.cat)) lanc.cat = CATS[d.k][0][0]; pintarLanc(true); },
     lcat: d => { lanc.cat = d.k; pintarLanc(); }, tecla: d => tecla(d.k), 'salvar-lanc': salvarLanc,
     excluir: () => { const { id, tipo } = lanc, l = tipo === 'cartao' ? 'compras' : 'tx'; tirar('Lançamento excluído', s => { s[l] = s[l].filter(t => t.id !== id); }); },
-    mes: d => { hist.ciclo = D.cicloMais(hist.ciclo, +d.n, S.dia); hist.cat = null; hist.max = 80; pintarHistorico(); }, 'ir-mes': d => { hist.ciclo = D.cicloDe(d.id, S.dia); hist.cat = null; hist.max = 80; pintarHistorico(); },
-    filtro: d => { hist.tipo = d.k; hist.cat = null; pintarHistorico(); }, cat: d => { hist.cat = hist.cat === d.k ? null : d.k || null; hist.tipo = 'tudo'; pintarHistorico(); }, 'mais-lista': () => { hist.max += 200; pintarHistorico(); },
+    mes: d => { hist.ciclo = D.cicloMais(hist.ciclo, +d.n, S.dia); hist.cat = null; hist.max = 8; pintarHistorico(); }, 'ir-mes': d => { hist.ciclo = D.cicloDe(d.id, S.dia); hist.cat = null; hist.max = 8; pintarHistorico(); },
+    filtro: d => { hist.tipo = d.k; hist.cat = null; pintarHistorico(); }, cat: d => { hist.cat = hist.cat === d.k ? null : d.k || null; hist.tipo = 'tudo'; pintarHistorico(); }, 'todas-cat': () => { hist.todas = true; pintarHistorico(); }, 'mais-lista': () => { hist.max += 20; pintarHistorico(); },
     fixos: () => listaFixos(), ganhos: () => listaFixos('ganho'), fixo: d => formFixo(S.fixos.find(f => f.id === d.id), d.t), instalar: guiaInstalar, exportar, planilha, importar: () => $('#arquivo').click(), sync: () => window.capiSync?.abrir(), avisos: () => window.capiSync?.avisos(),
     foto: () => S.foto ? abrir(`<div class="ver-foto">${avatar()}</div><div class="pilha"><button class="grande" data-a="escolher-foto">Trocar foto</button><button class="grande perigo" data-a="tirar-foto">Remover foto</button></div>`, 'Foto de perfil') : $('#arq-foto').click(),
     'escolher-foto': () => $('#arq-foto').click(), 'tirar-foto': () => tirar('Foto removida', s => { s.foto = ''; }),
@@ -768,7 +769,7 @@
   document.addEventListener('input', e => {
     const i = e.target; $$('.erro').forEach(x => { x.textContent = ''; });
     if (i.classList.contains('dinheiro')) i.value = digitado(i.value.replace(/\.(\d{0,2})$/, (m, d) => e.data === '.' ? ',' + d : m));
-    if (i.id === 'busca') { hist.q = i.value; hist.max = 80; pintarHistorico(); }
+    if (i.id === 'busca') { hist.q = i.value; hist.max = 8; pintarHistorico(); }
     if (lanc) { if (i.id === 'l-desc') lanc.desc = i.value; if (i.id === 'l-data' && i.value) lanc.data = i.value; }
   });
   document.addEventListener('change', e => {

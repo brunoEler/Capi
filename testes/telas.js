@@ -85,7 +85,7 @@ const srv = http.createServer((q, s) => { let p = decodeURI(q.url.split('?')[0])
   const muitos = async () => {
     const p = await novo('2026-12-28T12:00:00-03:00'), tx = Array.from({ length: 3000 }, (_, i) => ({ id: 't' + i, criado: i, tipo: 'gasto', valor: 100, cat: 'comida', desc: 'Item ' + i, data: `2026-12-${String(5 + i % 23).padStart(2, '0')}` }));
     await p.goto(U); await p.evaluate(s => { localStorage['capi:v2'] = JSON.stringify(s); }, { v: 2, salario: 0, dia: 5, fixos: [], tx, ultimoCiclo: '2026-12' }); await p.reload(); await p.waitForTimeout(1300);
-    const ms = await p.evaluate(async () => { const t = performance.now(); document.querySelector('[data-aba=historico]').click(); document.body.offsetHeight; return performance.now() - t; }); console.log('historico com 3000 lancamentos:', Math.round(ms), 'ms'); a(ms < 400);
+    const ms = await p.evaluate(async () => { const t = performance.now(); document.querySelector('[data-aba=historico]').click(); document.body.offsetHeight; return performance.now() - t; }); console.log('historico com 3000 lancamentos:', Math.round(ms), 'ms'); a(ms < 400); a.equal(await p.locator('#lista .linha').count(), 8); a.equal(await p.textContent('.mais-l'), 'Mostrar mais (2992)'); a(!/\$\{/.test(await p.textContent('#app')));
   };
   const r = await Promise.allSettled([jornada(), deslizes(), muitos()]); r.forEach((x, i) => console.log(x.status === 'fulfilled' ? 'ok   ' : 'FALHA', ['jornada', 'deslizes', 'muitos'][i], x.reason ? String(x.reason.stack).slice(0, 900) : ''));
   console.log('erros no console:', er); await b.close(); srv.close(); process.exit(r.some(x => x.reason) || er.length ? 1 : 0);
